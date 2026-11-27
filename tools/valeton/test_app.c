@@ -129,9 +129,13 @@ int main(void)
         case VALETON_CMD_IR_LIST:
         case VALETON_CMD_SNAP_LIST: {
             unsigned kind = f.cmd == VALETON_CMD_IR_LIST ? 0x04u : 0x0Eu;
-            ck(nsent == 2u, "list read: echo + list frame");
-            if (nsent == 2u) ck(sent[1].kind == kind && sent[1].payload[1] == f.cmd,
-                                "list frame carries the list kind and command");
+            unsigned want = f.cmd == VALETON_CMD_IR_LIST ? 5u : 15u;   /* echo + 4 / 14 fragments */
+            ck(nsent == want, "list read: echo and every fragment");
+            if (nsent > 1u) {
+                ck(sent[1].kind == kind && sent[1].payload[0] == VALETON_FLAG_GET &&
+                   sent[1].payload[1] == f.cmd, "first list fragment names the list and command");
+                ck(sent[1].n == 100u, "first list fragment carries 98 data bytes");
+            }
             break;
         }
         case VALETON_CMD_PATCH_DATA:

@@ -5,6 +5,8 @@
  * fifth truncated by two bytes), followed by a len-2 terminator; the current-patch answer is
  * kind 0x01 len 4; the two acknowledgements are kind 0x01 len 3. */
 #include "valeton_app.h"
+#include "valeton_lists.h"
+#include "valeton_defaults.h"
 #include "valeton_patch.h"
 
 
@@ -103,30 +105,37 @@ static void send_patch_data(struct valeton_app *a)
  * a fixed-length blob and the app reads fields out of it. The same length and flag/command are
  * sent with zero values until the fields are decoded, so the app's sequence completes with a
  * neutral device description rather than stalling on a missing answer. */
-static void send_blob(struct valeton_app *a, uint8_t cmd, unsigned nargs)
+/* the device description (0x10) and configuration (0x50) blobs the app parses; the measured factory
+ * content is in valeton_defaults.h (zero-filled stand-ins make the app's parsers throw) */
+static void send_blob(struct valeton_app *a, uint8_t cmd, const uint8_t *data, unsigned n)
 {
     uint8_t payload[VALETON_REPLY_MAX];
     unsigned i;
-    if (2u + nargs > sizeof payload)
+    if (2u + n > sizeof payload)
         return;
     payload[0] = VALETON_FLAG_GET;
     payload[1] = cmd;
-    for (i = 0; i < nargs; i++)
-        payload[2u + i] = 0x00u;
-    send_payload(a, 0x01u, 0u, payload, 2u + nargs);
+    for (i = 0; i < n; i++)
+        payload[2u + i] = data[i];
+    send_payload(a, 0x01u, 0u, payload, 2u + n);
 }
 
-/* The IR and snaptone lists travel in their own envelope kinds (0x04 and 0x0e). An empty list
- * is a frame whose data is a zero count: the app recurses into its list parser for whatever
- * arrives for these commands, so a bare echo is not a valid answer. */
-static void send_empty_list(struct valeton_app *a, uint8_t kind, uint8_t cmd)
+/* The IR and snaptone lists travel in their own envelope kinds (0x04 and 0x0e), as consecutive
+ * fragments of 98 data bytes (the last one shorter). The app feeds whatever arrives for those
+ * commands straight into its list models, so an echo or an empty list is not a valid answer —
+ * it needs real entries (valeton_lists.h holds the factory content, generated from a capture). */
+static void send_list(struct valeton_app *a, uint8_t kind, uint8_t cmd, const uint8_t *data, unsigned len)
 {
-    uint8_t payload[4];
-    payload[0] = VALETON_FLAG_GET;
-    payload[1] = cmd;
-    payload[2] = 0x00u;
-    payload[3] = 0x00u;
-    send_payload(a, kind, 0u, payload, sizeof payload);
+    uint8_t payload[2u + VALETON_IR_FRAGMENT];
+    unsigned off = 0, seq = 0, i;
+    do {
+        unsigned n = len - off > VALETON_IR_FRAGMENT ? VALETON_IR_FRAGMENT : len - off;
+        payload[0] = seq == 0u ? VALETON_FLAG_GET : 0x00u;   /* only the first fragment names the command */
+        payload[1] = seq == 0u ? cmd : 0x00u;
+        for (i = 0; i < n; i++) payload[2u + i] = data[off + i];
+        send_payload(a, kind, (uint8_t)seq, payload, 2u + n);
+        off += n; seq++;
+    } while (off < len);
 }
 
 static void send_current_patch(struct valeton_app *a)
@@ -195,11 +204,11 @@ int valeton_app_handle(struct valeton_app *a, const struct valeton_frame *f)
         break;
     case VALETON_CMD_INFO_10:        /* 75-byte device description */
         if (f->flag == VALETON_FLAG_GET)
-            send_blob(a, VALETON_CMD_INFO_10, 75u);
+            send_blob(a, VALETON_CMD_INFO_10, valeton_default_info, sizeof valeton_default_info);
         break;
     case VALETON_CMD_CONFIG_50:      /* 54-byte configuration blob */
         if (f->flag == VALETON_FLAG_GET)
-            send_blob(a, VALETON_CMD_CONFIG_50, 54u);
+            send_blob(a, VALETON_CMD_CONFIG_50, valeton_default_config, sizeof valeton_default_config);
         break;
     case VALETON_CMD_STATUS:
         if (f->flag == VALETON_FLAG_GET)
@@ -207,11 +216,11 @@ int valeton_app_handle(struct valeton_app *a, const struct valeton_frame *f)
         break;
     case VALETON_CMD_IR_LIST:
         if (f->flag == VALETON_FLAG_GET)
-            send_empty_list(a, 0x04u, VALETON_CMD_IR_LIST);
+            send_list(a, 0x04u, VALETON_CMD_IR_LIST, valeton_ir_list, sizeof valeton_ir_list);
         break;
     case VALETON_CMD_SNAP_LIST:
         if (f->flag == VALETON_FLAG_GET)
-            send_empty_list(a, 0x0Eu, VALETON_CMD_SNAP_LIST);
+            send_list(a, 0x0Eu, VALETON_CMD_SNAP_LIST, valeton_snaptone_list, sizeof valeton_snaptone_list);
         break;
     case VALETON_CMD_PATCH_DATA:
         if (f->flag == VALETON_FLAG_GET)

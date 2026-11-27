@@ -525,6 +525,7 @@ static void conn_end(int reason)
 
 extern void gp5_irq_global(int on);
 extern unsigned gp5_irq_global_state(void);
+static void midi_tx_pump(void);       /* feeds BLE-MIDI notifications as the transmit queue drains */
 #define TXQ 32u                          /* a protocol reply is up to ~11 notifications */
 static struct { uint8_t len, llid, data[27]; } txq[TXQ];
 static uint8_t txq_head, txq_n;
@@ -604,6 +605,7 @@ static void tx_service(void)
     d = 0;
     for (k = 0; k < lst_n; k++) if (!(EM16(TXD(lst[k])) & 0x8000u)) { d = TXD(lst[k]); break; }
     EM16(CS_CONN + C_TXDESC) = (uint16_t)d;
+    midi_tx_pump();
 }
 
 #ifdef GP5_BT_TRACE
@@ -671,13 +673,29 @@ static void ll_ctrl(const uint8_t *p, unsigned len)
     }
 }
 
-static void l2cap_send(uint16_t cid, const uint8_t *d, uint8_t len)
+/* One L2CAP PDU as LL packets: the first carries the 4-byte L2CAP header and 23 payload bytes, each
+ * continuation 27. A notification at the negotiated MTU spans ten of them; capping everything at 23
+ * bytes is what kept the pedal from answering lengthier replies at all. */
+static void l2cap_send(uint16_t cid, const uint8_t *d, unsigned len)
 {
-    plog(0x81, (uint32_t)cid << 16 | (uint32_t)d[0] << 8 | len);       /* debug: L2CAP out: channel, first byte, length */
     uint8_t r[27];
-    r[0] = len; r[1] = 0; r[2] = (uint8_t)cid; r[3] = (uint8_t)(cid >> 8);
-    for (unsigned i = 0; i < len && i < 23u; i++) r[4 + i] = d[i];
-    send(2, r, (uint8_t)(4u + len));
+    unsigned off = 0, i, first = 1;
+    plog(0x81, (uint32_t)cid << 16 | (uint32_t)(len ? d[0] : 0u) << 8 | (len & 0xFFu));
+    do {
+        unsigned space = first ? 23u : 27u;
+        unsigned n = len - off > space ? space : len - off;
+        if (first) {
+            r[0] = (uint8_t)len; r[1] = (uint8_t)(len >> 8);
+            r[2] = (uint8_t)cid; r[3] = (uint8_t)(cid >> 8);
+            for (i = 0; i < n; i++) r[4u + i] = d[off + i];
+            send(2, r, (uint8_t)(4u + n));
+        } else {
+            for (i = 0; i < n; i++) r[i] = d[off + i];
+            send(1, r, (uint8_t)n);
+        }
+        off += n;
+        first = 0;
+    } while (off < len);
 }
 
 /* ---- GATT server: GAP (device name) and the BLE-MIDI service (MIDI Manufacturers Association, BLE-MIDI 1.0) ---- */
@@ -850,31 +868,58 @@ unsigned gp5_midi_port_read(uint8_t *ev, unsigned max)  /* the main loop takes t
 }
 
 /* the platform's reply (USB-MIDI SysEx events) -> BLE-MIDI notifications: [hdr][ts][F0..], [hdr][..], [hdr][..][ts][F7] */
-static uint8_t ox[20], oxn;              /* the notification value being filled */
-static int midi_notify(const uint8_t *v, unsigned n);
+/* Replies can be thousands of bytes (a slot list is 21 frames of 214) while the radio sends three
+ * packets per connection event, so writing them all at once overruns the 32-packet transmit queue and
+ * loses the middle of the reply. The bytes are queued here and one notification at a time is sent as
+ * the queue drains (midi_tx_pump runs from tx_service, in the BLE interrupt). */
+#define MIDI_TXB 16384u
+#define NOTIFY_MAX 239u                  /* MIDI bytes in one notification at the granted MTU */
+static uint8_t midi_txb[MIDI_TXB];
+static volatile uint16_t midi_txb_head, midi_txb_n;
 
-static void ox_flush(void) { if (oxn > 1u) (void)midi_notify(ox, oxn); oxn = 0; }
+static void midi_txb_put(const uint8_t *p, unsigned n)
+{
+    unsigned i, room = MIDI_TXB - midi_txb_n;
+    if (n > room) { n = room; ble.port_drop++; }
+    for (i = 0; i < n; i++) midi_txb[(midi_txb_head + midi_txb_n + i) % MIDI_TXB] = p[i];
+    midi_txb_n = (uint16_t)(midi_txb_n + n);
+}
 
+static void midi_tx_pump(void)           /* in the BLE interrupt, or with interrupts off */
+{
+    uint8_t r[5u + NOTIFY_MAX];
+    while (midi_txb_n && ble.state == BLE_CONNECTED && ble.midi_notify) {
+        unsigned i, max = ble.mtu > 8u ? ble.mtu - 8u : 15u;
+        uint32_t ms = (uint32_t)ble.clock * 5u / 8u;
+        if (max > NOTIFY_MAX) max = NOTIFY_MAX;
+        if (TXQ - txq_n < 12u) return;                  /* room for one notification (at most 11 packets) */
+        if (midi_txb_n < max) max = midi_txb_n;
+        r[0] = 0x1B; r[1] = H_MIDI_VAL; r[2] = 0;
+        r[3] = (uint8_t)(0x80u | ((ms >> 7) & 0x3Fu));
+        r[4] = (uint8_t)(0x80u | (ms & 0x7Fu));
+        for (i = 0; i < max; i++) r[5u + i] = midi_txb[(midi_txb_head + i) % MIDI_TXB];
+        midi_txb_head = (uint16_t)((midi_txb_head + max) % MIDI_TXB);
+        midi_txb_n = (uint16_t)(midi_txb_n - max);
+        ble.midi_tx++; ble.midi_notify++;
+        l2cap_send(4, r, 5u + max);
+    }
+}
+
+/* the platform's reply (USB-MIDI SysEx events) -> BLE-MIDI bytes for the paced queue */
 int gp5_midi_port_write(const uint8_t *ev, unsigned n)
 {
     unsigned i, j, g;
-    uint32_t ms;
     if (ble.state != BLE_CONNECTED || !ble.midi_notify) return 0;
-    ms = (uint32_t)ble.clock * 5u / 8u;                         /* a timestamp in ms (the clock in slots) */
     g = gp5_irq_global_state(); gp5_irq_global(0);
     for (i = 0; i + 4u <= n; i += 4u) {
         unsigned cin = ev[i] & 0x0Fu, cnt = cin == 4u || cin == 7u ? 3u : cin == 6u ? 2u : cin == 5u ? 1u : 0u;
         for (j = 0; j < cnt; j++) {
             uint8_t b = ev[i + 1 + j];
-            if (!oxn) { ox[0] = (uint8_t)(0x80u | ((ms >> 7) & 0x3Fu)); oxn = 1; }
-            if (b == 0xF0 || b == 0xF7) {                       /* both get a timestamp before them */
-                if (oxn + 2u > sizeof ox) { ox_flush(); ox[0] = (uint8_t)(0x80u | ((ms >> 7) & 0x3Fu)); oxn = 1; }
-                ox[oxn++] = (uint8_t)(0x80u | (ms & 0x7Fu));
-            } else if (oxn + 1u > sizeof ox) { ox_flush(); ox[0] = (uint8_t)(0x80u | ((ms >> 7) & 0x3Fu)); oxn = 1; }
-            ox[oxn++] = b;
-            if (b == 0xF7) { ox_flush(); ble.sysex_tx++; }
+            midi_txb_put(&b, 1u);
+            if (b == 0xF7) ble.sysex_tx++;
         }
     }
+    midi_tx_pump();
     if (g) gp5_irq_global(1);
     return 1;
 }
@@ -986,29 +1031,16 @@ static void att(const uint8_t *p, unsigned len)
     }
 }
 
-static int midi_notify(const uint8_t *v, unsigned n)   /* one notification of the MIDI characteristic */
-{
-    uint8_t r[23];
-    unsigned i;
-    if (ble.state != BLE_CONNECTED || !ble.midi_notify || n > 20u) return -1;
-    r[0] = 0x1B; r[1] = H_MIDI_VAL; r[2] = 0;
-    for (i = 0; i < n; i++) r[3 + i] = v[i];
-    l2cap_send(4, r, (uint8_t)(3u + n));
-    return 0;
-}
-
-/* sends MIDI bytes (one message, at most 18 bytes) to the connected central as a BLE-MIDI notification */
+/* sends a MIDI message to the connected central as BLE-MIDI notifications, through the paced queue */
 int ble_midi_send(const uint8_t *msg, unsigned n, uint32_t ms)
 {
-    uint8_t r[23];
-    unsigned i;
-    if (ble.state != BLE_CONNECTED || !ble.midi_notify || n > 18u) return -1;
-    r[0] = 0x1B; r[1] = H_MIDI_VAL; r[2] = 0;                   /* handle value notification */
-    r[3] = (uint8_t)(0x80u | ((ms >> 7) & 0x3Fu));              /* header: timestamp high */
-    r[4] = (uint8_t)(0x80u | (ms & 0x7Fu));                     /* timestamp low */
-    for (i = 0; i < n; i++) r[5 + i] = msg[i];
-    l2cap_send(4, r, (uint8_t)(5u + n));
-    ble.midi_tx++;
+    unsigned g;
+    (void)ms;                                                 /* the pump timestamps each notification */
+    if (ble.state != BLE_CONNECTED || !ble.midi_notify || !n) return -1;
+    g = gp5_irq_global_state(); gp5_irq_global(0);
+    midi_txb_put(msg, n);
+    midi_tx_pump();
+    if (g) gp5_irq_global(1);
     return 0;
 }
 

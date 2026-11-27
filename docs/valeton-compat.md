@@ -277,3 +277,38 @@ exchange above happens. This is in `bt/ble.c`'s connection event scheduling
 (`conn_after_event` → `schedule()` returning -1), not in the app layer; the next work item is
 making the event schedule robust (or asking the central for a longer connection interval as
 soon as the link is up, so the 7.5 ms cadence is not the limit).
+
+---
+
+## Session 5: the app reaches its Edit screen
+
+Two changes made the difference.
+
+**Transmit pacing.** The radio sends three LL packets per connection event, while a slot list is
+21 frames of ~214 bytes (~210 packets): writing them all at once overran the 32-packet transmit
+queue and lost the middle of replies. `ble.c` now fragments an L2CAP PDU across LL packets and
+feeds BLE-MIDI notifications from a 16 KB byte queue as the queue drains (`midi_tx_pump` from
+`tx_service`). `ble_midi_send` goes through the same queue.
+
+**Factory data the app parses.** The app routes replies by *command*, not by kind, and several of
+its parsers throw on empty data. `tools/valeton/gen_lists.py` now emits `valeton_defaults.h` (the
+current patch record, the 0x10 device description, the 0x50 configuration) and `valeton_lists.h`
+(the IR and snaptone lists, sent as 0x04 / 0x0e fragments) from the stock capture, and the app
+layer serves those instead of zeros or a bare echo.
+
+With both in place the app connects, runs its whole start-up sequence, and **reaches the Edit
+screen with no exceptions** (screenshot in the session notes: Edit/Patch Settings tabs and the
+Edit/Drum/Global/Manage navigation). The patch area is still empty because the default patch's
+effect chain is not yet applied to the DSP.
+
+### Still open
+
+1. **Connection establishment is unreliable.** The radio trace shows advertising events with
+   SCAN_REQs but no CONNECT_IND: the phone's controller establishes the link and then drops it
+   (Android GATT 133) because the pedal never heard the request. It succeeds often enough to
+   test (three connections this session), but the advertising receive window needs tuning.
+2. **`PresetModel.updateDeviceUUId`** still throws `RangeError … empty: 1` from
+   `Device50DataProvider` when it parses one reply as an empty list; which command that is, is
+   not yet pinned down (0x43's 2-byte reply is the closest match in the stock capture).
+3. The effect chain and parameter writes do not reach the DSP yet: the app layer stores the patch
+   record and parameters in RAM, but nothing applies them to the audio engine.
