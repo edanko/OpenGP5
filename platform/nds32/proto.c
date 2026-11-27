@@ -41,6 +41,7 @@
 #include "hal/clock.h"
 #include "usb_midi.h"
 #include "proto.h"
+#include "gp5_firmware.h"
 #include "valeton/valeton_app.h"
 
 
@@ -140,8 +141,11 @@ static int frame_done(void)
     }
     if (body[1] == 0x01) {
         struct valeton_frame f;
-        if (valeton_frame_parse(body, n, &f) && valeton_app_handle(&valeton, &f))
-            return PROTO_NONE;
+        if (valeton_frame_parse(body, n, &f)) {
+            gp5_log("valeton: flag %02X cmd %02X len %u", f.flag, f.cmd, f.len);
+            if (valeton_app_handle(&valeton, &f))
+                return PROTO_NONE;
+        }
     }
     if (body[1] == 0x01 && len >= 2 && len <= sizeof proto_req && body[4] == 0x7E) {
         for (i = 0; i < len; i++) proto_req[i] = body[4 + i];

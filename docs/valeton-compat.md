@@ -212,3 +212,36 @@ entries.
 from efuse); USB-MIDI works throughout; each flash takes ~36 s with `gp5tool.py flash
 --sections all --yes`; the phone (OnePlus 7 Pro, Android 17) connects with BLE only, no
 pairing.
+
+---
+
+## The BLE transport the app needs (session 3, from the phone's own logs)
+
+With the stock advertisement in place the app lists, connects to, and writes to the pedal, but it
+threw before sending anything:
+
+    IntegerDivisionByZeroException
+      MidiMessage.getTotalPackage (package:gp_5/comm/comm_message.dart)
+      MidiMessage.getNowSendData -> HtDevice.readyToSendBleMessage
+
+Decoded from the app's Dart (blutter dump), its packet size is
+
+    bytes_per_packet = (MTU - 12 - 12) / 2          /* MTU < 256; for MTU >= 256 it uses 488 */
+
+so an ATT MTU of 23 (the platform's old hard-coded value) divides by zero. **The app needs an
+MTU of at least 26; stock grants 512.** Fixing that meant teaching the BLE stack real MTU
+support:
+
+- ATT exchange answers with `BLE_MTU` (247) and keeps the smaller of the two;
+- received L2CAP PDUs are reassembled from start/continuation LL packets (an app write of up
+  to 244 bytes arrives as two or more LL packets);
+- the BLE-MIDI input keeps `F0`/`F7` when stripping timestamps: the app puts a timestamp only
+  at the packet start, so treating the closing `F7` as a timestamp dropped it and frames never
+  completed (found by logging `midi_in`).
+
+After those three changes the app's writes are accepted (`OnCharacteristicWritten …
+GATT_SUCCESS`), and the firmware receives and completes the frames (16-byte BLE-MIDI write →
+14 MIDI bytes → SysEx complete). The remaining gap is the handoff into the platform's port
+queue/main loop and the reliability of the radio's connection events (Android now sometimes
+reports 133 "failed to establish" while the pedal still advertises; earlier attempts connected
+with interval 12).

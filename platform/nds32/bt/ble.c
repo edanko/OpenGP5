@@ -764,7 +764,8 @@ static void sysex_in(const uint8_t *b, unsigned n)     /* MIDI bytes, timestamps
         if (v == 0xF0) { in_sx = 1; sxn = 0; }
         if (!in_sx) continue;                               /* not SysEx */
         sx[sxn++] = v;
-        if (v == 0xF7) { port_push((uint8_t)(0x04 + sxn), sx[0], sxn > 1 ? sx[1] : 0, sxn > 2 ? sx[2] : 0); sxn = 0; in_sx = 0; ble.sysex_rx++; }
+        if (v == 0xF7) {
+            port_push((uint8_t)(0x04 + sxn), sx[0], sxn > 1 ? sx[1] : 0, sxn > 2 ? sx[2] : 0); sxn = 0; in_sx = 0; ble.sysex_rx++; }
         else if (sxn == 3u) { port_push(0x04, sx[0], sx[1], sx[2]); sxn = 0; }
     }
 }
@@ -882,11 +883,15 @@ int gp5_midi_port_write(const uint8_t *ev, unsigned n)
  * A byte with bit 7 set is a timestamp, unless it directly follows one: then it is a status byte. */
 static void midi_in(const uint8_t *p, unsigned n)
 {
-    uint8_t out[20];
+    static uint8_t out[241];                                  /* an ATT MTU of 247 carries this much MIDI */
     unsigned i, k = 0, after_ts = 0;
     if (n < 2u || !(p[0] & 0x80u)) return;
     for (i = 1; i < n; i++) {
         uint8_t b = p[i];
+        /* F0 and F7 are MIDI bytes even though their top bit is set: a central may put a timestamp
+         * before each of them (the BLE-MIDI spec) or only at the start of the packet, as the Valeton
+         * app does. Treating the closing F7 as a timestamp lost it, and the frame never completed. */
+        if (b == 0xF0u || b == 0xF7u) { after_ts = 0; if (k < sizeof out) out[k++] = b; continue; }
         if ((b & 0x80u) && !after_ts) { after_ts = 1; continue; }    /* a timestamp */
         after_ts = 0;
         if (k < sizeof out) out[k++] = b;
@@ -905,8 +910,12 @@ static void att(const uint8_t *p, unsigned len)
     plog(0x80, (uint32_t)p[0] << 16 | (len > 2 ? (uint32_t)(p[1] | p[2] << 8) : 0u));   /* debug: ATT in: opcode, handle */
     s = len >= 3u ? u16(p + 1) : 0; e = len >= 5u ? u16(p + 3) : 0;
     switch (p[0]) {
-    case 0x02:                                                  /* exchange MTU: ours stays 23 */
-        r[0] = 0x03; r[1] = 23; r[2] = 0; l2cap_send(4, r, 3); return;
+    case 0x02: {                                                /* exchange MTU: grant ours, keep the smaller */
+        unsigned theirs = len >= 3u ? ((unsigned)p[1] | (unsigned)p[2] << 8) : 23u;
+        ble.mtu = theirs < BLE_MTU ? theirs : BLE_MTU;
+        r[0] = 0x03; r[1] = (uint8_t)(BLE_MTU & 0xFFu); r[2] = (uint8_t)(BLE_MTU >> 8);
+        l2cap_send(4, r, 3); return;
+    }
     case 0x04: {                                                /* find information */
         unsigned fmt = 0;
         if (!s || s > e) { att_err(p[0], (uint16_t)s, 0x01); return; }
@@ -1003,19 +1012,42 @@ int ble_midi_send(const uint8_t *msg, unsigned n, uint32_t ms)
     return 0;
 }
 
-static void l2cap(const uint8_t *p, unsigned len)
+/* L2CAP receives: a PDU larger than one LL packet arrives as a start fragment (LLID 2, with the
+ * 4-byte L2CAP header) followed by continuation fragments (LLID 1). With an ATT MTU of 247 the
+ * app's writes do exactly that, so the pieces are put back together here. */
+static struct { uint16_t need, have, cid; uint8_t buf[4u + BLE_MTU]; } l2;
+
+static void l2cap_dispatch(void)
 {
-    uint16_t plen, cid;
+    uint16_t cid = l2.cid;
+    unsigned plen = l2.need;
     uint8_t r[8];
-    if (len < 4u) return;
-    plen = (uint16_t)(p[0] | p[1] << 8); cid = (uint16_t)(p[2] | p[3] << 8);
-    if (plen > len - 4u) return;                                /* fragmented: not with a 23-byte MTU */
-    if (cid == 4) att(p + 4, plen);
-    else if (cid == 6 && plen && p[4] == 0x01) { r[0] = 0x05; r[1] = 0x05; l2cap_send(6, r, 2); }   /* pairing: not supported */
-    else if (cid == 5 && plen >= 4u && p[4] != 0x01 && p[4] != 0x13 && p[4] != 0x15) {
-        r[0] = 0x01; r[1] = p[5]; r[2] = 2; r[3] = 0; r[4] = 0; r[5] = 0;                         /* command reject */
+    l2.need = 0;
+    if (cid == 4) att(l2.buf, plen);
+    else if (cid == 6 && plen && l2.buf[0] == 0x01) { r[0] = 0x05; r[1] = 0x05; l2cap_send(6, r, 2); }   /* pairing: not supported */
+    else if (cid == 5 && plen >= 4u && l2.buf[4] != 0x01 && l2.buf[4] != 0x13 && l2.buf[4] != 0x15) {
+        r[0] = 0x01; r[1] = l2.buf[5]; r[2] = 2; r[3] = 0; r[4] = 0; r[5] = 0;                             /* command reject */
         l2cap_send(5, r, 6);
     }
+}
+
+static void l2cap_in(const uint8_t *p, unsigned len, int start)
+{
+    unsigned i, n;
+    if (start) {
+        if (len < 4u) { l2.need = 0; return; }
+        l2.need = (uint16_t)(p[0] | p[1] << 8); l2.cid = (uint16_t)(p[2] | p[3] << 8); l2.have = 0;
+        if (l2.need > BLE_MTU) { l2.need = 0; ble.bad_req++; return; }
+        n = len - 4u; if (n > l2.need) n = l2.need;
+        for (i = 0; i < n; i++) l2.buf[i] = p[4u + i];
+        l2.have = (uint16_t)n;
+    } else {
+        if (!l2.need || l2.have >= l2.need) return;
+        n = len; if (n > (unsigned)(l2.need - l2.have)) n = (unsigned)(l2.need - l2.have);
+        for (i = 0; i < n; i++) l2.buf[l2.have + i] = p[i];
+        l2.have = (uint16_t)(l2.have + n);
+    }
+    if (l2.need && l2.have >= l2.need) l2cap_dispatch();
 }
 
 /* ------------------------------------------------------------------------------------------------ interrupts */
@@ -1060,7 +1092,8 @@ static void rx_service(void)            /* every received packet since the last 
             if ((ph & 0xFu) == 5u && len >= 34u) { ble.conn_req++; tr(0x31, 0); conn_start(buf); tr(0x32, ble.state); }
         } else if (len) {
             if ((ph & 3u) == 3u) ll_ctrl(buf, len);
-            else if ((ph & 3u) == 2u) l2cap(buf, len);
+            else if ((ph & 3u) == 2u) l2cap_in(buf, len, 1);
+            else if ((ph & 3u) == 1u) l2cap_in(buf, len, 0);
         }
     }
 }
@@ -1161,7 +1194,7 @@ int ble_start(const uint8_t addr[6], const uint8_t *adv, unsigned len, const uin
     TRACE[0] = 1;
 #endif
     for (i = 0; i < 16u; i++) decl_midi[3 + i] = uuid_midi_chr[i];
-    cccd[0] = cccd[1] = 0; ble.midi_notify = 0;
+    cccd[0] = cccd[1] = 0; ble.midi_notify = 0; ble.mtu = 23u;
     for (i = 0; i < 6u; i++) our_addr[i] = addr[i];
     adv_len = (uint8_t)(len > 31u ? 31u : len);
     for (i = 0; i < adv_len; i++) adv_data[i] = adv[i];

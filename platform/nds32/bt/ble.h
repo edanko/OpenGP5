@@ -5,6 +5,11 @@
 
 enum { BLE_OFF = 0, BLE_ADVERTISING = 1, BLE_CONNECTED = 2 };
 
+/* The ATT MTU we grant. It has to be well above 24: the Valeton app sizes its BLE packets as
+ * (MTU - 24) / 2 bytes and divides by that, so a 23-byte MTU makes it throw. Notifications we
+ * send stay within one LL packet, so the transmit side needs no fragmentation. */
+#define BLE_MTU 247u
+
 struct ble_state {
     uint32_t state;      /* BLE_OFF, BLE_ADVERTISING, BLE_CONNECTED */
     uint32_t version;    /* the BLE core's version register (0x08000A00 expected) */
@@ -23,6 +28,7 @@ struct ble_state {
     int32_t  first_delta;            /* us: the first synced packet minus the anchor we predicted (first window) */
     uint32_t first_synced, first_evt;
     uint32_t midi_rx, midi_tx, midi_notify;
+    uint32_t mtu;        /* the ATT MTU we granted (the central may have asked for more) */
     int32_t  delta_sum; uint32_t delta_n;   /* synced packets' offset from the predicted anchor: sum, count */
     uint32_t synced, unsynced, rx_none, missed_evt;
     uint32_t sysex_rx, sysex_tx, port_drop;   /* SysEx messages in / out over the platform's second port */       /* connection events with a re-sync / with packets but a sync error */                /* connection requests we couldn't follow */
