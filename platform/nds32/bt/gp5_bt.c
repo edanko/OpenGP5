@@ -58,7 +58,7 @@ void gp5_bt_start(void)
     address(a);
     r = ble_start(a, adv, sizeof adv, scan, sizeof scan);
     if (r) gp5_log("bluetooth: the radio didn't start (step %d)", r);
-    else gp5_log("bluetooth: advertising as OpenGP5 (%02X:%02X:%02X:%02X:%02X:%02X)", a[5], a[4], a[3], a[2], a[1], a[0]);
+    else gp5_log("bluetooth: advertising as GP-5 (%02X:%02X:%02X:%02X:%02X:%02X)", a[5], a[4], a[3], a[2], a[1], a[0]);
 #ifdef GP5_BT_TRACE
     {   extern volatile uint8_t bt_debug[];                     /* ble.c (debug builds): the tools find it by this line */
         gp5_log("bluetooth: debug trace at %08X, crash record at %08X", (unsigned)bt_debug, (unsigned)gp5_crash); }

@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "valeton_app.h"
+#include "valeton_patch.h"
 #include "fixtures/frames.h"
 
 static int failures;
@@ -198,8 +199,32 @@ int main(void)
         }
     }
 
-    /* State did change on the captured patch write (the app set patch 0x2e = 46). */
-    ck(app.state.current == 46u, "the captured patch write moved the current patch to 46");
+    { unsigned cur1 = app.state.current;
+      ck(cur1 == 46u, "the captured patch write moved the current patch to 46"); }
+
+    /* Replay the second session too, then check that its parameter writes landed where the
+     * capture says they do: block 1, params 0..3 = 59, 78, 76, 39 (its last parameter writes). */
+    for (i = 0; i < CAPTURED_FRAME_COUNT; i++) {
+        const struct captured_frame *c = &captured_frames[i];
+        uint8_t body[VALETON_FRAME_MAX];
+        struct valeton_frame f;
+        unsigned n;
+        if (strcmp(c->session, "gp5_app_session2_2026-11-22.log") != 0) continue;
+        if (strcmp(c->direction, "host->pedal") != 0) continue;
+        n = unhex(c->body_hex, body, sizeof body);
+        if (n == 0 || !valeton_frame_parse(body, n, &f)) continue;
+        (void)valeton_app_handle(&app, &f);
+    }
+    {
+        static const float want[4] = { 59.0f, 78.0f, 76.0f, 39.0f };
+        unsigned p2;
+        for (p2 = 0; p2 < 4u; p2++) {
+            float got = 0.0f;
+            ck(valeton_patch_get_param(app.state.patch, 1u, p2, &got), "block 1 parameter is readable");
+            ck(got == want[p2], "block 1 parameter matches the captured write");
+        }
+    }
+
 
     printf("session: %u requests replayed, %u failures\n", requests, failures);
     if (failures == 0) {

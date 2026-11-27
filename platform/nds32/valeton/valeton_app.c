@@ -5,6 +5,8 @@
  * fifth truncated by two bytes), followed by a len-2 terminator; the current-patch answer is
  * kind 0x01 len 4; the two acknowledgements are kind 0x01 len 3. */
 #include "valeton_app.h"
+#include "valeton_patch.h"
+
 
 #define LIST_RECORD       20u    /* u32 index + 16-byte name */
 #define LIST_FRAGMENT     98u    /* bytes of records in one list fragment */
@@ -125,6 +127,23 @@ static void send_current_patch(struct valeton_app *a)
 }
 
 /* The app writes a 32-bit patch number; the reply is the stock pedal's status pair. */
+/* block u32, param u32, value float32 LE -- the capture's 0x48 argument layout. */
+static void handle_change_param(struct valeton_app *a, const struct valeton_frame *f)
+{
+    if (f->nargs >= 12u) {
+        unsigned block = (unsigned)f->args[0] | ((unsigned)f->args[1] << 8)
+                       | ((unsigned)f->args[2] << 16) | ((unsigned)f->args[3] << 24);
+        unsigned param = (unsigned)f->args[4] | ((unsigned)f->args[5] << 8)
+                       | ((unsigned)f->args[6] << 16) | ((unsigned)f->args[7] << 24);
+        valeton_f32 v;
+        v.u = (uint32_t)f->args[8] | ((uint32_t)f->args[9] << 8)
+            | ((uint32_t)f->args[10] << 16) | ((uint32_t)f->args[11] << 24);
+        valeton_patch_set_param(a->state.patch, block, param, v.f);
+    }
+    send_status(a, VALETON_CMD_STATUS, 0x00u);
+    send_ack(a);
+}
+
 static void handle_change_patch(struct valeton_app *a, const struct valeton_frame *f)
 {
     if (f->nargs >= 4u) {
@@ -183,8 +202,10 @@ int valeton_app_handle(struct valeton_app *a, const struct valeton_frame *f)
         else
             handle_change_patch(a, f);
         break;
-    case VALETON_CMD_CHANGE_EFFECT:
     case VALETON_CMD_CHANGE_PARAM:
+        handle_change_param(a, f);
+        break;
+    case VALETON_CMD_CHANGE_EFFECT:
         send_status(a, VALETON_CMD_STATUS, 0x00u);
         send_ack(a);
         break;

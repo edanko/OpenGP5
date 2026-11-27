@@ -17,6 +17,7 @@
                                    heard twice; with nothing playing, the pedal is always heard. Not kept over a restart
   gp5_link.py presets              the presets: which hold a sound, their names, the one loaded
   gp5_link.py preset load|save <n>    /    preset name <n> <new name>
+  gp5_link.py peek <addr> <count>   read <count> 32-bit words anywhere (GP5_DEBUG_PEEK build only)
   gp5_link.py flash-read <addr> <length> [out.bin]
                                    read the control processor's flash (below 2 MB; reading only) and say
                                    whether it is erased (all FF); with out.bin, save the bytes
@@ -125,9 +126,22 @@ def flash_read(link, addr, length):
     return bytes(out)
 
 
+def peek(link, addr, count):
+    """Read `count` 32-bit words anywhere (GP5_DEBUG_PEEK builds only)."""
+    out = bytearray()
+    while len(out) < 4 * count:
+        n = min(16, count - len(out) // 4)
+        a = addr + len(out)
+        pl = ask(link, [0x7E, 0x0A, a & 0xFF, (a >> 8) & 0xFF, (a >> 16) & 0xFF, a >> 24, n])
+        if not pl or len(pl) < 3 or pl[2] != 1:
+            sys.exit("no peek reply at 0x%x (needs a GP5_DEBUG_PEEK build)" % a)
+        out += pl[3:3 + 4 * n]
+    return bytes(out)
+
+
 def main():
     a = sys.argv[1:] or ["stats"]
-    if a[0] not in ("version", "stats", "raw", "load", "flash-read", "info", "params", "set", "presets", "preset", "log", "status", "direct"): sys.exit(__doc__)
+    if a[0] not in ("version", "stats", "raw", "load", "flash-read", "peek", "info", "params", "set", "presets", "preset", "log", "status", "direct"): sys.exit(__doc__)
     if a[0] == "direct" and a[1:] not in ([], ["on"], ["off"]): sys.exit(__doc__)
     link = open_link()
     if a[0] == "version":
@@ -172,6 +186,13 @@ def main():
                 print(f"DSP                {pct(v[8], v[7])} last, {pct(v[9], v[7])} worst of a block ({v[7]:,} cycles), {v[10]} late blocks")
                 print(f"                   variables {v[11]:,} of {v[12]:,} bytes, GP5_LARGE {v[13]:,} of {v[14]:,} bytes")
             else: print("DSP                did not answer")
+    elif a[0] == "peek":
+        if len(a) != 3: sys.exit("usage: gp5_link.py peek <addr> <count>")
+        addr, count = int(a[1], 0), int(a[2], 0)
+        data = peek(link, addr, count)
+        for i in range(0, len(data), 16):
+            print("%08x: %s" % (addr + i, " ".join("%08x" % struct.unpack_from("<I", data, j)[0]
+                                                   for j in range(i, min(i + 16, len(data)), 4))))
     elif a[0] == "info":
         pl = ask(link, [0x7E, 0x0D])
         if not pl or len(pl) < 7 or pl[2] != 1: print("no answer (an OpenGP5 firmware before 0.5.2, or Valeton's)")
