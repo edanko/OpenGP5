@@ -151,3 +151,32 @@ J7). Keep the stock image and `gp5tool.py unstick` at hand.
 **What to capture on hardware.** Whether the app (a) lists the pedal, (b) connects,
 (c) reaches the patch screen, (d) applies a parameter change. If it fails, capture the
 BLE traffic (btsnoop) and compare against `tools/valeton/fixtures/captured_frames.json`.
+
+---
+
+## Hardware bring-up (2026-11-28)
+
+The firmware was flashed to a real GP-5 with `gp5tool.py flash --sections all` (37 s,
+2 packets repeated on the DSP, 4 on the app; no updater stall), and it boots:
+
+- `gp5tool.py status` → "open firmware";
+- firmware log: `OpenGP5 1.0.0, firmware tremolo`, DSP ready, audio link running;
+- BLE scan shows the pedal as **GP-5** (static random address from efuse).
+
+**Laptop-as-central does not connect.** BlueZ/AX210 reports "Connected: yes" then
+`le-connection-abort-by-local`, and the firmware's radio trace (`GP5_BT_TRACE`) records
+scan requests (three per advertising event) but **no CONNECT_IND**. So the abort is below
+the GATT layer: the connection request is either missed by the advertising window or the
+link never completes, not a missing ATT response. OpenGP5's BLE stack is validated against
+phones upstream, so the next step is the real test: the Valeton app on an Android phone.
+
+**Packet layout confirmed from the captures** while the app side is blocked: the patch
+record's parameter area is ten 32-byte blocks from offset 132, `132 + 32*block + 4*param`
+a float32 LE. Session 2's block-1 writes (59/78/76/39) land at 164/168/172/176 exactly, and
+132 + 320 ends at the 0x3004 block's end. Command 0x48 now stores there, so a patch read
+returns what the app wrote.
+
+**What the phone test decides:** whether the app (a) lists GP-5, (b) connects (this also
+tells us whether the BlueZ failure is laptop-specific), (c) reaches the patch screen, and
+(d) applies a parameter change. A phone-side btsnoop (`Developer options → Enable Bluetooth
+HCI snoop log`) is the fastest way to compare against the stock capture if it fails.
