@@ -180,3 +180,35 @@ returns what the app wrote.
 tells us whether the BlueZ failure is laptop-specific), (c) reaches the patch screen, and
 (d) applies a parameter change. A phone-side btsnoop (`Developer options → Enable Bluetooth
 HCI snoop log`) is the fastest way to compare against the stock capture if it fails.
+
+---
+
+## Hardware, second session (2026-11-28): the app sees and connects to the firmware
+
+After the first flash the app's scan showed nothing. Root cause was the **advertisement
+shape**, decoded from the app's own tables (blutter dump) and the research notes:
+
+- name must be **"GP-5 Audio"** (AD 0x09), not "GP-5";
+- manufacturer data for company **0xd906** with value **"TWS"** (AD 0xff);
+- a **16-bit service UUID 0x0808** (AD 0x03) must be present: the app's product table maps
+  GP-5 = 0x0808 (GP-50 = 0x080b, GP-150 = 0x0809), and its scan filter looks the first
+  16-bit UUID up in `{"0808": ["0808", <BLE-MIDI UUID>], "080b": [...]}`;
+- the BLE-MIDI service UUID travels in the scan response.
+
+With that advertisement the app lists "GP-5 Audio", selects it, and **connects**: firmware
+log shows `bluetooth: connected (interval 12 x 1.25 ms)`, the CCCD write succeeds
+(`onDescriptorWritten ... 2902 ... GATT_SUCCESS`), and the app reaches its **Edit screen**.
+So OpenGP5's BLE stack works with the real client; the earlier BlueZ laptop failure is a
+BlueZ/controller quirk, not a stack defect.
+
+What still fails: the Edit screen draws an empty patch (blank effect slots) and the app logs
+`RangeError (length): Invalid value: Valid value range is empty: 0` right after connecting —
+one of our placeholder replies (probably the patch record's effect ids, or the 0x20/0x24
+lists that are still echo-only) is parsed as an empty list. Next: log the app's command
+sequence in the firmware, then fill the patch record's effect ids and the lists with valid
+entries.
+
+**Hardware facts worth keeping:** the pedal's BLE address is CC:8A:26:0E:E1:B9 (static random
+from efuse); USB-MIDI works throughout; each flash takes ~36 s with `gp5tool.py flash
+--sections all --yes`; the phone (OnePlus 7 Pro, Android 17) connects with BLE only, no
+pairing.

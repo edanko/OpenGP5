@@ -686,7 +686,7 @@ static const uint8_t uuid_midi_svc[16] = { 0x00, 0xC7, 0xC4, 0x4E, 0xE3, 0x6C, 0
                                            0x5A, 0x0E, 0xB8, 0x03 };   /* 03B80E5A-EDE8-4B33-A751-6CE34EC4C700 */
 static const uint8_t uuid_midi_chr[16] = { 0xF3, 0x6B, 0x10, 0x9D, 0x66, 0xF2, 0xA9, 0xA1, 0x12, 0x41, 0x68, 0x38,
                                            0xDB, 0xE5, 0x72, 0x77 };   /* 7772E5DB-3868-4112-A1A9-F2669D106BF3 */
-static const char dev_name[] = "GP-5";                 /* the Valeton app matches this name */
+static const char dev_name[] = "GP-5 Audio";           /* the stock pedal name (docs/24) */
 static uint8_t cccd[2];                  /* the MIDI characteristic's notifications: bit 0 on */
 
 enum { H_GAP = 1, H_NAME_DECL, H_NAME, H_APP_DECL, H_APP, H_GATT, H_MIDI, H_MIDI_DECL, H_MIDI_VAL, H_MIDI_CCCD, H_LAST = H_MIDI_CCCD };

@@ -48,11 +48,19 @@ static void address(uint8_t a[6])
 void gp5_bt_start(void)
 {
     /* advertising: flags, the BLE-MIDI service (so MIDI apps find it); scan response: the name */
-    static const uint8_t adv[] = { 0x02, 0x01, 0x06, 0x11, 0x07, 0x00, 0xC7, 0xC4, 0x4E, 0xE3, 0x6C, 0x51, 0xA7, 0x33,
-                                   0x4B, 0xE8, 0xED, 0x5A, 0x0E, 0xB8, 0x03 };
-    /* The Valeton Android app matches the pedal by the "GP-5" name prefix (the stock scan
-     * response), so a build carrying the app-compatibility layer advertises that name. */
-    static const uint8_t scan[] = { 0x05, 0x09, 'G', 'P', '-', '5' };
+    /* What the stock pedal advertises, from the capture in the research notes (docs/24): the
+     * complete local name "GP-5 Audio" (AD 0x09) and manufacturer data for company 0xd906
+     * whose value is "TWS" (AD 0xff). The Valeton app keys its scan filter on exactly this
+     * shape, so a build that wants the app to list it reproduces it: name + manufacturer data
+     * + the 16-bit service UUID in the advertisement, the BLE-MIDI service in the scan response.
+     * The app keys its scan filter on the first 16-bit service UUID: its product table gives
+     * GP-5 = 0x0808 (GP-50 = 0x080b, GP-150 = 0x0809), and 0x0808 must be present. */
+    static const uint8_t adv[] = { 0x02, 0x01, 0x06,
+                                   0x03, 0x03, 0x08, 0x08,            /* 16-bit service 0x0808 = GP-5 */
+                                   0x06, 0xFF, 0x06, 0xD9, 'T', 'W', 'S',
+                                   0x0B, 0x09, 'G', 'P', '-', '5', ' ', 'A', 'u', 'd', 'i', 'o' };
+    static const uint8_t scan[] = { 0x11, 0x07, 0x00, 0xC7, 0xC4, 0x4E, 0xE3, 0x6C, 0x51, 0xA7, 0x33,
+                                    0x4B, 0xE8, 0xED, 0x5A, 0x0E, 0xB8, 0x03 };
     uint8_t a[6];
     int r;
     address(a);
