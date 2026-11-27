@@ -980,6 +980,7 @@ int main(void)
     }
 #endif
     gp5_stage = 8;
+    proto_init();                                /* the Valeton app command layer */
     usb_midi_init();                             /* attaches to the host (D+ pull-up) */
     dsp_link_init();
     knob_init();

@@ -1,0 +1,156 @@
+/* valeton_app.c — see valeton_app.h.
+ *
+ * Reply shapes below are copied from a real pedal (tools/valeton/fixtures/captured_frames.json):
+ * list fragments are kind 0x15 with seq 0..19 carrying 98 bytes (five 20-byte records, the
+ * fifth truncated by two bytes), followed by a len-2 terminator; the current-patch answer is
+ * kind 0x01 len 4; the two acknowledgements are kind 0x01 len 3. */
+#include "valeton_app.h"
+
+#define LIST_RECORD       20u    /* u32 index + 16-byte name */
+#define LIST_FRAGMENT     98u    /* bytes of records in one list fragment */
+#define LIST_PER_FRAGMENT 5u
+#define PATCH_PER_FRAGMENT 98u
+
+static void send_payload(struct valeton_app *a, uint8_t kind, uint8_t seq,
+                         const uint8_t *payload, unsigned n)
+{
+    if (a->send != 0 && n <= VALETON_REPLY_MAX)
+        a->send(a->ctx, kind, seq, payload, n);
+}
+
+static void send_echo(struct valeton_app *a, const struct valeton_frame *f)
+{
+    uint8_t payload[VALETON_REPLY_MAX];
+    unsigned i;
+    if (f->len == 0u || f->len > sizeof payload)
+        return;
+    payload[0] = f->flag;
+    payload[1] = f->cmd;
+    for (i = 0; i < f->nargs; i++)
+        payload[2u + i] = f->args[i];
+    send_payload(a, 0x01u, f->seq, payload, f->len);
+}
+
+static void send_status(struct valeton_app *a, uint8_t cmd, uint8_t status)
+{
+    uint8_t payload[3];
+    payload[0] = VALETON_FLAG_GET;
+    payload[1] = cmd;
+    payload[2] = status;
+    send_payload(a, 0x01u, 0u, payload, sizeof payload);
+}
+
+static void send_ack(struct valeton_app *a)
+{
+    static const uint8_t payload[3] = { VALETON_FLAG_ACK, 0x08u, 0x00u };
+    send_payload(a, 0x01u, 0u, payload, sizeof payload);
+}
+
+/* One 98-byte list fragment: five 20-byte records (u32 LE index + 16-byte name). The stock
+ * pedal sends the fifth record short by two bytes, so the same 98-byte shape is reproduced. */
+static void send_list_fragment(struct valeton_app *a, unsigned first, uint8_t seq)
+{
+    uint8_t payload[VALETON_REPLY_MAX];
+    unsigned out = 2u, r, b;
+    payload[0] = seq == 0u ? VALETON_FLAG_GET : 0x00u;
+    payload[1] = seq == 0u ? VALETON_CMD_SLOT_LIST : 0x00u;
+    for (r = 0; r < LIST_PER_FRAGMENT; r++) {
+        unsigned slot = first + r;
+        unsigned take = (r == LIST_PER_FRAGMENT - 1u) ? LIST_RECORD - 2u : LIST_RECORD;
+        if (slot >= VALETON_SLOT_COUNT)
+            break;
+        payload[out++] = (uint8_t)(slot & 0xFFu);
+        payload[out++] = (uint8_t)((slot >> 8) & 0xFFu);
+        payload[out++] = 0x00u;
+        payload[out++] = 0x00u;
+        for (b = 4u; b < take; b++)
+            payload[out++] = a->state.names[slot][b - 4u];
+    }
+    send_payload(a, 0x15u, seq, payload, out);
+}
+
+static void send_slot_list(struct valeton_app *a)
+{
+    unsigned seq;
+    for (seq = 0; seq * LIST_PER_FRAGMENT < VALETON_SLOT_COUNT; seq++)
+        send_list_fragment(a, seq * LIST_PER_FRAGMENT, (uint8_t)seq);
+    {   /* the captured terminator: kind 0x15, len 2, two zero payload bytes */
+        static const uint8_t payload[2] = { 0x00u, 0x00u };
+        send_payload(a, 0x15u, (uint8_t)seq, payload, sizeof payload);
+    }
+}
+
+static void send_current_patch(struct valeton_app *a)
+{
+    uint8_t payload[4];
+    payload[0] = VALETON_FLAG_GET;
+    payload[1] = VALETON_CMD_CURRENT;
+    payload[2] = (uint8_t)(a->state.current & 0xFFu);
+    payload[3] = (uint8_t)((a->state.current >> 8) & 0xFFu);
+    send_payload(a, 0x01u, 0u, payload, sizeof payload);
+}
+
+/* The app writes a 32-bit patch number; the reply is the stock pedal's status pair. */
+static void handle_change_patch(struct valeton_app *a, const struct valeton_frame *f)
+{
+    if (f->nargs >= 4u) {
+        unsigned p = (unsigned)f->args[0] | ((unsigned)f->args[1] << 8);
+        if (p < VALETON_SLOT_COUNT)
+            a->state.current = (uint16_t)p;
+    }
+    send_status(a, VALETON_CMD_STATUS, 0x00u);
+    send_ack(a);
+}
+
+void valeton_app_init(struct valeton_app *a, valeton_send_fn send, void *ctx)
+{
+    if (a == 0)
+        return;
+    valeton_state_init(&a->state);
+    a->send = send;
+    a->ctx = ctx;
+}
+
+int valeton_app_handle(struct valeton_app *a, const struct valeton_frame *f)
+{
+    if (a == 0 || f == 0 || f->kind != 0x01u || f->seq != 0u || f->nargs > VALETON_REPLY_MAX)
+        return 0;
+    if (f->flag != VALETON_FLAG_SET && f->flag != VALETON_FLAG_GET && f->flag != VALETON_FLAG_ACK)
+        return 0;
+
+    send_echo(a, f);
+
+    switch (f->cmd) {
+    case VALETON_CMD_NEGOTIATE:      /* echo is the whole stock answer */
+        break;
+    case VALETON_CMD_SLOT_LIST:
+        if (f->flag == VALETON_FLAG_GET)
+            send_slot_list(a);
+        break;
+    case VALETON_CMD_CURRENT:
+        if (f->flag == VALETON_FLAG_GET)
+            send_current_patch(a);
+        else
+            handle_change_patch(a, f);
+        break;
+    case VALETON_CMD_CHANGE_EFFECT:
+    case VALETON_CMD_CHANGE_PARAM:
+        send_status(a, VALETON_CMD_STATUS, 0x00u);
+        send_ack(a);
+        break;
+    case VALETON_CMD_TOGGLE_BLOCK:
+        send_ack(a);
+        break;
+    case VALETON_CMD_OPEN_CHECK:
+        send_status(a, VALETON_CMD_STATUS, 0x00u);
+        {   /* the stock answer to 0x4a carries a four-byte 2 */
+            static const uint8_t payload[6] = { VALETON_FLAG_GET, 0x1Bu, 0x02u, 0x00u, 0x00u, 0x00u };
+            send_payload(a, 0x01u, 0u, payload, sizeof payload);
+        }
+        send_ack(a);
+        break;
+    default:                         /* not a command this layer answers yet: the echo stands */
+        break;
+    }
+    return 1;
+}

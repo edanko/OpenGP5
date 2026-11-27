@@ -1,0 +1,172 @@
+/* test_app.c — host test for the Valeton app session layer.
+ *
+ * Replays every request the official app sent in the captured session and checks the replies
+ * against the shapes a stock pedal produced:
+ *   - every request is echoed byte-for-byte as the FIRST reply;
+ *   - negotiate (0x32) is echo only;
+ *   - slot list (0x40) is echo + 20 kind-0x15 fragments + a len-2 terminator;
+ *   - current patch read (0x43/0x12) is echo + a len-4 answer carrying the patch number;
+ *   - current patch write (0x43/0x11) updates the state and answers 12 45 00 + 14 08 00;
+ *   - param/effect writes answer 12 45 00 + 14 08 00; block toggle answers 14 08 00.
+ */
+#include <stdio.h>
+#include <string.h>
+
+#include "valeton_app.h"
+#include "fixtures/frames.h"
+
+static int failures;
+
+static void ck(int cond, const char *what)
+{
+    if (!cond) { printf("FAIL %s\n", what); failures++; }
+}
+
+/* ---- a recording transport ------------------------------------------------------------- */
+#define MAX_SENT 64
+struct sent { uint8_t kind, seq, payload[VALETON_REPLY_MAX]; unsigned n; };
+static struct sent sent[MAX_SENT];
+static unsigned nsent;
+
+static void record_send(void *ctx, uint8_t kind, uint8_t seq, const uint8_t *payload, unsigned n)
+{
+    (void)ctx;
+    if (nsent < MAX_SENT) {
+        sent[nsent].kind = kind;
+        sent[nsent].seq = seq;
+        sent[nsent].n = n;
+        memcpy(sent[nsent].payload, payload, n);
+        nsent++;
+    }
+}
+
+static unsigned unhex(const char *s, uint8_t *out, unsigned cap)
+{
+    unsigned n = 0;
+    while (s[0] != '\0' && s[1] != '\0') {
+        unsigned hi, lo;
+        if (n >= cap) return 0;
+        if (s[0] >= '0' && s[0] <= '9') hi = (unsigned)(s[0] - '0');
+        else if (s[0] >= 'a' && s[0] <= 'f') hi = (unsigned)(s[0] - 'a' + 10);
+        else return 0;
+        if (s[1] >= '0' && s[1] <= '9') lo = (unsigned)(s[1] - '0');
+        else if (s[1] >= 'a' && s[1] <= 'f') lo = (unsigned)(s[1] - 'a' + 10);
+        else return 0;
+        out[n++] = (uint8_t)((hi << 4) | lo);
+        s += 2;
+    }
+    return s[0] == '\0' ? n : 0;
+}
+
+int main(void)
+{
+    static struct valeton_app app;
+    unsigned i, requests = 0;
+
+    valeton_app_init(&app, record_send, NULL);
+
+    for (i = 0; i < CAPTURED_FRAME_COUNT; i++) {
+        const struct captured_frame *c = &captured_frames[i];
+        uint8_t body[VALETON_FRAME_MAX];
+        struct valeton_frame f;
+        unsigned n;
+
+        /* session 1 only: the two captures would otherwise interleave two conversations */
+        if (strcmp(c->session, "gp5_app_session_2026-11-22.log") != 0)
+            continue;
+        if (strcmp(c->direction, "host->pedal") != 0)
+            continue;
+
+        n = unhex(c->body_hex, body, sizeof body);
+        if (n == 0 || !valeton_frame_parse(body, n, &f)) {
+            printf("FAIL request %u: did not parse\n", i);
+            failures++;
+            continue;
+        }
+        requests++;
+        nsent = 0;
+        ck(valeton_app_handle(&app, &f) == 1, "the app layer claims the request");
+
+        /* 1. The first reply is always the request echoed byte for byte. */
+        {
+            uint8_t rebuilt[VALETON_FRAME_MAX];
+            unsigned r = 0;
+            ck(nsent >= 1, "at least the echo is sent");
+            if (nsent >= 1) {
+                ck(sent[0].kind == 0x01u && sent[0].seq == f.seq, "echo keeps kind and seq");
+                r = valeton_frame_build(sent[0].kind, sent[0].seq, sent[0].payload, sent[0].n,
+                                        rebuilt, sizeof rebuilt);
+                ck(r == n && memcmp(rebuilt, body, n) == 0, "echo is byte-identical");
+            }
+        }
+
+        switch (f.cmd) {
+        case VALETON_CMD_NEGOTIATE:
+            ck(nsent == 1u, "negotiate: echo only");
+            break;
+        case VALETON_CMD_SLOT_LIST:
+            ck(nsent == 1u + 20u + 1u, "slot list: echo + 20 fragments + terminator");
+            if (nsent >= 22u) {
+                unsigned k;
+                for (k = 0; k < 20u; k++) {
+                    ck(sent[1u + k].kind == 0x15u, "slot fragment kind 0x15");
+                    ck(sent[1u + k].seq == k, "slot fragment seq");
+                    ck(sent[1u + k].n == 100u, "slot fragment payload len 100");
+                }
+                ck(sent[1].payload[0] == VALETON_FLAG_GET && sent[1].payload[1] == VALETON_CMD_SLOT_LIST,
+                   "first fragment carries flag/cmd, continuations do not");
+                ck(sent[2].payload[0] == 0x00u && sent[2].payload[1] == 0x00u,
+                   "continuation fragment payload starts 00 00");
+                ck(sent[21].kind == 0x15u && sent[21].seq == 20u && sent[21].n == 2u,
+                   "list terminator is kind 0x15 seq 20 len 2");
+                /* first record: slot 0, name "Patch 001" */
+                ck(sent[1].payload[2] == 0x00u && sent[1].payload[3] == 0x00u,
+                   "first record index is 0");
+                ck(memcmp(sent[1].payload + 6, "Patch 001", 9) == 0, "first slot name");
+            }
+            break;
+        case VALETON_CMD_CURRENT:
+            if (f.flag == VALETON_FLAG_GET) {
+                ck(nsent == 2u, "current patch read: echo + answer");
+                if (nsent == 2u) {
+                    ck(sent[1].n == 4u && sent[1].payload[0] == VALETON_FLAG_GET
+                       && sent[1].payload[1] == VALETON_CMD_CURRENT, "current patch shape");
+                }
+            } else {
+                ck(nsent == 3u, "patch write: echo + 12 45 + 14 08 00");
+                if (nsent == 3u) {
+                    ck(sent[1].n == 3u && sent[1].payload[0] == VALETON_FLAG_GET
+                       && sent[1].payload[1] == VALETON_CMD_STATUS, "patch write status frame");
+                    ck(sent[2].n == 3u && sent[2].payload[0] == VALETON_FLAG_ACK
+                       && sent[2].payload[1] == 0x08u && sent[2].payload[2] == 0x00u,
+                       "patch write ack frame");
+                }
+            }
+            break;
+        case VALETON_CMD_CHANGE_PARAM:
+        case VALETON_CMD_CHANGE_EFFECT:
+            ck(nsent == 3u, "write: echo + status + ack");
+            break;
+        case VALETON_CMD_TOGGLE_BLOCK:
+            ck(nsent == 2u, "toggle: echo + ack");
+            break;
+        case VALETON_CMD_OPEN_CHECK:
+            ck(nsent == 4u, "open check: echo + status + 12 1b + ack");
+            break;
+        default:
+            ck(nsent == 1u, "unhandled command: echo only");
+            break;
+        }
+    }
+
+    /* State did change on the captured patch write (the app set patch 0x2e = 46). */
+    ck(app.state.current == 46u, "the captured patch write moved the current patch to 46");
+
+    printf("session: %u requests replayed, %u failures\n", requests, failures);
+    if (failures == 0) {
+        printf("PASS: app session layer matches the captured reply shapes\n");
+        return 0;
+    }
+    printf("FAILED: %d failure(s)\n", failures);
+    return 1;
+}

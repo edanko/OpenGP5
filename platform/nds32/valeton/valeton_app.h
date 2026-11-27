@@ -1,0 +1,47 @@
+/* valeton_app.h — the Valeton Android app's command layer.
+ *
+ * The app talks the envelope in valeton_frame.h. This module turns a parsed request into the
+ * replies a stock pedal sends: an echo of every request, state for reads, and the two fixed
+ * acknowledgement frames (`12 45 <status>` and `14 08 00`) for writes. It is transport
+ * agnostic: the caller supplies a send function, so the same code runs on the pedal (over
+ * proto_reply) and in the host tests (over a capture buffer).
+ */
+#ifndef VALETON_APP_H
+#define VALETON_APP_H
+
+#include "valeton_frame.h"
+#include "valeton_state.h"
+
+/* The platform reply buffer (proto_reply) accepts this many payload bytes. */
+#define VALETON_REPLY_MAX 100u
+
+typedef void (*valeton_send_fn)(void *ctx, uint8_t kind, uint8_t seq,
+                                const uint8_t *payload, unsigned n);
+
+struct valeton_app {
+    struct valeton_state state;
+    valeton_send_fn send;
+    void *ctx;
+};
+
+/* Commands as the app sends them (kind 0x01, flag 0x11 = write, 0x12 = read). */
+#define VALETON_CMD_NEGOTIATE    0x32u
+#define VALETON_CMD_SLOT_LIST    0x40u
+#define VALETON_CMD_CURRENT      0x43u
+#define VALETON_CMD_STATUS       0x45u
+#define VALETON_CMD_CHANGE_EFFECT 0x47u
+#define VALETON_CMD_CHANGE_PARAM 0x48u
+#define VALETON_CMD_TOGGLE_BLOCK 0x49u
+#define VALETON_CMD_OPEN_CHECK   0x4Au
+
+#define VALETON_FLAG_SET  0x11u
+#define VALETON_FLAG_GET  0x12u
+#define VALETON_FLAG_ACK  0x14u
+
+void valeton_app_init(struct valeton_app *a, valeton_send_fn send, void *ctx);
+
+/* Handle one request. Returns 1 when the frame belongs to the app and was answered (always
+ * echoed), 0 when it is not an app frame and the caller should keep its own handling. */
+int valeton_app_handle(struct valeton_app *a, const struct valeton_frame *f);
+
+#endif /* VALETON_APP_H */

@@ -41,6 +41,7 @@
 #include "hal/clock.h"
 #include "usb_midi.h"
 #include "proto.h"
+#include "valeton/valeton_app.h"
 
 
 #define REG32(a) (*(volatile uint32_t *)(a))
@@ -56,6 +57,22 @@ __attribute__((weak)) int gp5_midi_port_write(const uint8_t *ev, unsigned n) { (
 static int port_write(uint8_t *ev, unsigned n) { return proto_port ? gp5_midi_port_write(ev, n) : usb_midi_write(ev, n); }
 uint8_t proto_req[PROTO_REQ_MAX];
 unsigned proto_req_len;
+
+/* The Valeton Android app's command layer (platform/nds32/valeton/). It shares this frame
+ * envelope; its replies go back through proto_reply, to the port the request came from. */
+static struct valeton_app valeton;
+
+static void valeton_send(void *ctx, uint8_t kind, uint8_t seq, const uint8_t *payload, unsigned n)
+{
+    (void)ctx;
+    proto_reply(kind, seq, payload, n);
+}
+
+void proto_init(void)
+{
+    valeton_app_init(&valeton, valeton_send, 0);
+}
+
 
 static uint8_t nib[2 * (4 + PROTO_REQ_MAX)];   /* nibbles of the frame being received */
 static unsigned nnib;
@@ -120,6 +137,11 @@ static int frame_done(void)
     if (body[1] == 0x01 && len == 2 && body[4] == 0x11 && body[5] == 0x6F) {
         proto_reply(0x01, 0, ack, 3);
         return PROTO_TO_LOADER;
+    }
+    if (body[1] == 0x01) {
+        struct valeton_frame f;
+        if (valeton_frame_parse(body, n, &f) && valeton_app_handle(&valeton, &f))
+            return PROTO_NONE;
     }
     if (body[1] == 0x01 && len >= 2 && len <= sizeof proto_req && body[4] == 0x7E) {
         for (i = 0; i < len; i++) proto_req[i] = body[4 + i];

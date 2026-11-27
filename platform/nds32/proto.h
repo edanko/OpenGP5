@@ -8,6 +8,7 @@
 #define PROTO_NONE       0
 #define PROTO_TO_LOADER  1
 #define PROTO_DSP         2     /* `7E xx` received: request payload in proto_req, the caller answers with proto_reply() */
+void proto_init(void);        /* set up the app-command layer (call once at start-up) */
 int proto_feed(const uint8_t *ev);
 
 /* Send one framed message to the host. */
