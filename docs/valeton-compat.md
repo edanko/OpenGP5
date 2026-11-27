@@ -1,0 +1,127 @@
+# Valeton app compatibility — design and plan
+
+**Goal.** A GP-5 firmware, built from this fork of OpenGP5, that the installed Valeton
+Android app (`com.sonicake.gp_5`, v2.1.0) can connect to and control over BLE-MIDI: sync,
+slot list, current-patch read, patch-data read, parameter write, effect/block change,
+preset change. Written in C, customisable, no vendor-transcribed assembly. Byte-exact
+reproduction of the stock firmware is explicitly **not** a goal.
+
+**Base.** `edanko/OpenGP5` (fork of `OpenGP5/OpenGP5`, MIT), branch `valeton-app-compat`.
+OpenGP5 already runs both processors (NDS32 control + Cortex-M4F DSP), owns USB-MIDI and
+a from-scratch BLE-MIDI radio stack, the screen, controls, storage and the flasher. Only
+its boot-vector file (`platform/nds32/start/vectors.S`, ~150 lines: the 41 loader vectors
+plus interrupt entry) is assembly; everything else is C.
+
+**Why not port the stock firmware.** The stock control-processor app is 1.24 MB / 4,239
+NDS32 functions. Porting its decompilation would embed exactly the decompiler-shaped code
+the goal forbids. The compatibility target is a *protocol*, not an instruction stream.
+
+---
+
+## 1. The app's wire contract, measured from a real pedal
+
+Captured from a stock GP-5 with the official app (`work/rz/captures/*.log` in the research
+tree), decoded to 269 frames, **0 CRC failures**. Fixtures:
+`tools/valeton/fixtures/captured_frames.json`.
+
+```
+BLE-MIDI notification/write value:  80 80 F0 <nibble-expanded body> F7
+body (logical) = crc | kind | seq | len | flag | cmd | args...
+crc  = CRC-8 poly 0x07, init 0, over body[1:]
+len  = 2 + len(args)   (counts flag and cmd)
+```
+
+This is **byte-for-byte the frame OpenGP5's `platform/nds32/proto.c` already parses**
+(`crc, class, index, length, payload`, CRC over `body[1:]`, nibble-expanded, `80 80 F0…F7`,
+CRC-8/0x07). The compatibility layer is therefore a command dispatcher on top of the
+existing parser — not a second transport.
+
+### Session, as captured
+
+| host sends (kind `01`) | pedal replies |
+|---|---|
+| `12 32` negotiate | echo `12 32` |
+| `12 40` slot list | echo, then 20 × kind `15` fragments (seq 0..19, `len 100`): `[flag cmd][5 × (index u32 LE + name[16])]`, then terminator seq 20 `len 2` |
+| `12 43` current patch | echo, then `12 43` `len 4` args = patch number u16 LE |
+| `12 41` patch data | echo, then kind `05` seq 0..3 `len 100` + seq 4 `len 68` (458 argument bytes total) |
+| `12 10`, `12 50`, `12 45`, `12 20` (IR list), `12 24` (snaptones) | echo + kind `01`/`04`/`0e` payloads |
+| `11 48` param write: block u32, param u32, float32 LE | echo `11 48`, then `12 45 <ok>`, then `14 08 00` |
+| `11 47` effect change: block, block, effect id u32 | echo, `12 45 <ok>`, `14 08 00` |
+| `11 49` block toggle: effect u32, status u32 | echo, `14 08 00` |
+| `11 43` patch change: patch u32 | echo, `12 45`, `14 08 00` |
+
+Fragmentation is in `seq`; `kind 01` carries `flag`/`cmd`, other kinds use those two bytes as
+data (continuations repeat `00 00`). The app keys replies on `kind`, `seq`, `len` and the
+payload layout, not on a direction flag.
+
+**BLE MTU.** The stock pedal sends each 212-wire-byte frame in one notification (app
+negotiates MTU 517). OpenGP5's `ble.c` currently caps notifications at 20 bytes, so our
+replies will be split across notifications. BLE-MIDI permits SysEx across packets and the
+app's reader accumulates; verify on hardware early (risk R1).
+
+---
+
+## 2. Architecture
+
+```
+platform/nds32/
+  proto.c                  EXISTING: parses the exact envelope, validates CRC, sends replies
+  valeton/                 NEW: app compatibility layer
+    valeton.h              API: init, handle(body, n), tick, state
+    valeton_cmd.c          dispatch: negotiate/slots/current-patch/patch-data/writes
+    valeton_state.c/.h     patch model: 100 slots, 10 blocks, effect ids, float params
+    valeton_reply.c        builds reply payloads (echo, status, fragments) in the envelope
+```
+
+Hook in `proto.c::frame_done()` after CRC/len validation:
+`body[1] == 0x01 && body[2] == 0x00 && payload[0] & 0x0f` → `valeton_handle(payload, len)`;
+the existing `11 6F` loader handover check stays first. Replies go through the existing
+`proto_reply(kind, seq, payload, len)`, which already produces the captured framing over
+whatever port the request arrived on (USB or BLE).
+
+The DSP side is independent (milestone D): the Valeton effect algorithms are ported into
+OpenGP5's DSP firmware and driven by the patch model through the existing parameter/link
+mechanism.
+
+---
+
+## 3. Milestones and verification
+
+| # | milestone | verification |
+|---|---|---|
+| **M1** | Frame codec + fixtures: parse every captured frame, re-encode every reply byte-identically | host test over `tools/valeton/fixtures/captured_frames.json` (269 frames, CRC, header, re-encode) |
+| **M2** | Session: echo + status + negotiate/slots/current-patch; generic 100-slot state | host test replays the captured request sequence and compares reply shapes; pedal boots in simulator |
+| **M3** | Patch data (4×100 + 68) and writes (`11 47/48/49/43`) mutate state and are echoed; app can connect, list, read, edit | host replay + simulator; then hardware with the real app |
+| **M4** | Flash the fork with `gp5tool.py flash --sections all`, boot, complete an app session on hardware | real pedal + app; capture the session and diff against the stock contract |
+| **M5** | DSP: port Valeton effect modules into the DSP firmware, map block/param ids to `fw_process` | `dsp_emu_check.py`, `run_effect.py`, A/B on hardware |
+| **M6** | Quality gate: no stubs, no dead code, no `(void)param`, no address-named code; only boot vectors in asm; C-only build | in-repo checker wired into the build |
+
+Legal posture (decided in the research tree, `docs/20`): the OpenGP5 platform is MIT; the
+Valeton DSP algorithms and factory data are derivative and must be handled separately
+before any public release. This fork is private until that decision is made.
+
+---
+
+## 4. Build / flash / test
+
+```
+release/setup-toolchain.sh                 # pinned Andes 4.9.4 + Arm 14.2 (done in this tree)
+platform/build_firmware.sh tremolo         # baseline, builds clean
+python3 tools/gp5tool.py flash build/GP-5_tremolo.bin --sections all
+python3 tools/simulate.py tremolo
+```
+
+## 5. Risks
+
+* **R1 — BLE notification size.** OpenGP5 caps notifications at 20 bytes; replies are up to
+  212 wire bytes. App should reassemble SysEx across notifications; confirm on hardware in
+  M4 before building the full state model.
+* **R2 — DSP budget.** OpenGP5 DSP code+constants budget is 38,920 B; the 92 Valeton
+  modules are ~212 KB. M5 must either compile in a subset or implement the stock's
+  on-demand module loading into DSP RAM.
+* **R3 — patch-data semantics.** Block-enable bits and effect ids are known; parameter
+  bytes are structurally identified but not mapped. Our firmware owns both ends of that
+  layout, so it can define a consistent mapping — but the app's editor must be checked
+  against it on hardware.
+* **R4 — app identity checks.** The app matches the BLE device name ("GP-5" prefix) and
+  requires the `12 30` alive answer before it accepts the pedal. Confirm both on hardware.
