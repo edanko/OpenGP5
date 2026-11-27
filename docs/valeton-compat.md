@@ -125,3 +125,29 @@ python3 tools/simulate.py tremolo
   against it on hardware.
 * **R4 — app identity checks.** The app matches the BLE device name ("GP-5" prefix) and
   requires the `12 30` alive answer before it accepts the pedal. Confirm both on hardware.
+---
+
+## Status (branch `valeton-app-compat`)
+
+| milestone | state |
+|---|---|
+| M1 codec | **done** — `platform/nds32/valeton/valeton_frame.{h,c}`; host test round-trips all 269 captured frames byte-for-byte |
+| M2 session | **done** — echo, `12 45`/`14 08 00`, 20+1-fragment slot list, current-patch read/write; 26/26 captured requests replay with the stock reply shapes |
+| M3 patch data | **structural** — the 458-byte record's measured block skeleton is served in the stock five-fragment shape; parameter/effect field offsets still to be confirmed on hardware |
+| start-up replies | **structural** — status (0x45) answered, 0x10/0x50 answered with the captured lengths and zero values |
+| BLE identity | advertised name is `GP-5` (scan response and GAP name) |
+| M4 hardware | **blocked on the pedal** — not attached to the build machine yet |
+
+**Known risk for M4.** OpenGP5's BLE stack is MTU-23 end to end (ATT replies, L2CAP
+buffers, 20-byte notifications). The stock pedal grants MTU 517 and the app sends frames
+up to 40 bytes. If the app splits its writes to the negotiated MTU and reassembles
+notifications, MTU 23 is fine; if it assumes a large MTU, the stack needs data-length
+extension and L2CAP fragmentation. This is the first thing the hardware session decides.
+
+**Flashing.** `python3 tools/gp5tool.py flash build/GP-5_tremolo.bin --sections all`.
+OpenGP5's safety notes apply (rare DSP-updater stall; recovery is `unstick`, worst case
+J7). Keep the stock image and `gp5tool.py unstick` at hand.
+
+**What to capture on hardware.** Whether the app (a) lists the pedal, (b) connects,
+(c) reaches the patch screen, (d) applies a parameter change. If it fails, capture the
+BLE traffic (btsnoop) and compare against `tools/valeton/fixtures/captured_frames.json`.
