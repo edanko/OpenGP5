@@ -130,8 +130,9 @@ static int frame_done(void)
     if (4 + len != n) { proto_bad++; return PROTO_NONE; }
     {
         uint8_t got = body[0];
-        body[0] = 0;
+        body[0] = 0;                                    /* the CRC is computed with a leading zero */
         if (crc8(0, body, n) != got) { proto_bad++; return PROTO_NONE; }
+        body[0] = got;                                  /* the command layers below check the same CRC again */
     }
     proto_frames++;
 
@@ -141,11 +142,8 @@ static int frame_done(void)
     }
     if (body[1] == 0x01) {
         struct valeton_frame f;
-        if (valeton_frame_parse(body, n, &f)) {
-            gp5_log("valeton: flag %02X cmd %02X len %u", f.flag, f.cmd, f.len);
-            if (valeton_app_handle(&valeton, &f))
-                return PROTO_NONE;
-        }
+        if (valeton_frame_parse(body, n, &f) && valeton_app_handle(&valeton, &f))
+            return PROTO_NONE;
     }
     if (body[1] == 0x01 && len >= 2 && len <= sizeof proto_req && body[4] == 0x7E) {
         for (i = 0; i < len; i++) proto_req[i] = body[4 + i];

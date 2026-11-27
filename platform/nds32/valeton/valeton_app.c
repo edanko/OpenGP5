@@ -116,6 +116,19 @@ static void send_blob(struct valeton_app *a, uint8_t cmd, unsigned nargs)
     send_payload(a, 0x01u, 0u, payload, 2u + nargs);
 }
 
+/* The IR and snaptone lists travel in their own envelope kinds (0x04 and 0x0e). An empty list
+ * is a frame whose data is a zero count: the app recurses into its list parser for whatever
+ * arrives for these commands, so a bare echo is not a valid answer. */
+static void send_empty_list(struct valeton_app *a, uint8_t kind, uint8_t cmd)
+{
+    uint8_t payload[4];
+    payload[0] = VALETON_FLAG_GET;
+    payload[1] = cmd;
+    payload[2] = 0x00u;
+    payload[3] = 0x00u;
+    send_payload(a, kind, 0u, payload, sizeof payload);
+}
+
 static void send_current_patch(struct valeton_app *a)
 {
     uint8_t payload[4];
@@ -191,6 +204,14 @@ int valeton_app_handle(struct valeton_app *a, const struct valeton_frame *f)
     case VALETON_CMD_STATUS:
         if (f->flag == VALETON_FLAG_GET)
             send_status(a, VALETON_CMD_STATUS, 0x00u);
+        break;
+    case VALETON_CMD_IR_LIST:
+        if (f->flag == VALETON_FLAG_GET)
+            send_empty_list(a, 0x04u, VALETON_CMD_IR_LIST);
+        break;
+    case VALETON_CMD_SNAP_LIST:
+        if (f->flag == VALETON_FLAG_GET)
+            send_empty_list(a, 0x0Eu, VALETON_CMD_SNAP_LIST);
         break;
     case VALETON_CMD_PATCH_DATA:
         if (f->flag == VALETON_FLAG_GET)

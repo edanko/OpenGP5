@@ -126,6 +126,14 @@ int main(void)
                 ck(memcmp(sent[1].payload + 6, "Patch 001", 9) == 0, "first slot name");
             }
             break;
+        case VALETON_CMD_IR_LIST:
+        case VALETON_CMD_SNAP_LIST: {
+            unsigned kind = f.cmd == VALETON_CMD_IR_LIST ? 0x04u : 0x0Eu;
+            ck(nsent == 2u, "list read: echo + list frame");
+            if (nsent == 2u) ck(sent[1].kind == kind && sent[1].payload[1] == f.cmd,
+                                "list frame carries the list kind and command");
+            break;
+        }
         case VALETON_CMD_PATCH_DATA:
             if (f.flag == VALETON_FLAG_GET) {
                 static const unsigned part[5] = { 98u, 98u, 98u, 98u, 66u };

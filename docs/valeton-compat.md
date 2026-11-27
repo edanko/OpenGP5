@@ -245,3 +245,35 @@ GATT_SUCCESS`), and the firmware receives and completes the frames (16-byte BLE-
 queue/main loop and the reliability of the radio's connection events (Android now sometimes
 reports 133 "failed to establish" while the pedal still advertises; earlier attempts connected
 with interval 12).
+
+---
+
+## Session 4: the frames reach the app layer at last
+
+Three defects sat between the app's writes and a reply, found in this order:
+
+1. **The CRC byte was destroyed before the command layers saw it.** `proto.c`'s `frame_done()`
+   zeroed `body[0]` to compute the CRC with a leading zero and never put it back, so
+   `valeton_frame_parse()` — which checks the same CRC against `body[0]` — always failed
+   (`valeton: parse 0 n 6 len 2 crc 00`). One line restores it.
+2. **The IR and snaptone list commands (0x20, 0x24) are routed by command, not by kind**: the
+   app feeds whatever arrives for them into `ModelSongList.upDateSongList` /
+   `coverCharListToInt`, so a bare echo is parsed as list data and throws
+   `Invalid argument(s): -1`. They now answer with the stock list kinds (0x04 and 0x0e) and a
+   zero count.
+3. The BLE-MIDI timestamp fix from session 3 (keeping F0/F7) is what lets the frames complete
+   at all.
+
+With those three, a hardware session with the app shows the **entire start-up sequence parsed
+by the firmware** (crc values from the log): `12 32`, `12 40`, `12 43`, `12 41`, `12 10`,
+`12 50`, `12 45`, `12 20`, `12 24` — and the same requests answered correctly over USB
+(echo + 20 slot fragments + terminator for 0x40; echo for 0x32).
+
+**Remaining blocker: connection stability.** The app can connect, but the platform's radio
+scheduling sometimes fails a few events in: the firmware logs
+`bluetooth: ended (reason 3E) after 6 events … missed N`, Android then reports
+`GATT_CONN_FAILED_ESTABLISHMENT` (133). When a connection does hold (seen twice), the full
+exchange above happens. This is in `bt/ble.c`'s connection event scheduling
+(`conn_after_event` → `schedule()` returning -1), not in the app layer; the next work item is
+making the event schedule robust (or asking the central for a longer connection interval as
+soon as the link is up, so the 7.5 ms cadence is not the limit).
