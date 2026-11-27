@@ -26,7 +26,10 @@ struct valeton_app {
 
 /* Commands as the app sends them (kind 0x01, flag 0x11 = write, 0x12 = read). */
 #define VALETON_CMD_NEGOTIATE    0x32u
+#define VALETON_CMD_INFO_10      0x10u
 #define VALETON_CMD_SLOT_LIST    0x40u
+#define VALETON_CMD_PATCH_DATA   0x41u
+#define VALETON_CMD_CONFIG_50    0x50u
 #define VALETON_CMD_CURRENT      0x43u
 #define VALETON_CMD_STATUS       0x45u
 #define VALETON_CMD_CHANGE_EFFECT 0x47u

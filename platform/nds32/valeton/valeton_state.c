@@ -1,5 +1,6 @@
 /* valeton_state.c — see valeton_state.h. */
 #include "valeton_state.h"
+#include "valeton_patch.h"
 
 static void name_copy(uint8_t *dst, const char *src)
 {
@@ -34,7 +35,6 @@ void valeton_state_init(struct valeton_state *s)
         n[7] = (uint8_t)('0' + (i + 1u) / 10u % 10u);
         n[8] = (uint8_t)('0' + (i + 1u) % 10u);
     }
-    for (i = 0; i < VALETON_PATCH_BYTES; i++)
-        s->patch[i] = 0;
+    valeton_patch_init(s->patch);
     s->current = 0;
 }

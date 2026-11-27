@@ -31,7 +31,7 @@ BT_SRC=()                           # Bluetooth (firmware.json "bluetooth": true
 case " $CF " in *" -DGP5_BLUETOOTH "*) BT_SRC=("$APP/bt/radio.c" "$APP/bt/ble.c" "$APP/bt/gp5_bt.c") ;; esac
 
 # Platform (start-up, drivers in hal/, USB-MIDI, DSP link, LEDs, screen) + the firmware's own code.
-for f in "$APP/main.c" "$APP/led.c" "$APP/usb_midi.c" "$APP/proto.c" "$APP/dsp_link.c" "$APP/dsp_ctl.c" "$APP/hal/gpio.c" "$APP/hal/wdg.c" "$APP/hal/spim.c" "$APP/hal/adc.c" "$APP/hal/uart0.c" "$APP/hal/timer.c" "$APP/hal/tick.c" "$APP/hal/backlight.c" "$APP/hal/clock.c" "$APP/hal/usb.c" "$APP/hal/flash.c" "$APP/hal/spis.c" "$APP/audio_link.c" "$APP/text.c" "$APP/valeton/valeton_frame.c" "$APP/valeton/valeton_state.c" "$APP/valeton/valeton_app.c" "$APP/gp5_store.c" "$APP/gp5_files.c" "$APP/gp5_params.c" "$APP/gp5_ui.c" "$APP/gp5_log.c" ${META:+"$META"} "$FW"/*.c \
+for f in "$APP/main.c" "$APP/led.c" "$APP/usb_midi.c" "$APP/proto.c" "$APP/dsp_link.c" "$APP/dsp_ctl.c" "$APP/hal/gpio.c" "$APP/hal/wdg.c" "$APP/hal/spim.c" "$APP/hal/adc.c" "$APP/hal/uart0.c" "$APP/hal/timer.c" "$APP/hal/tick.c" "$APP/hal/backlight.c" "$APP/hal/clock.c" "$APP/hal/usb.c" "$APP/hal/flash.c" "$APP/hal/spis.c" "$APP/audio_link.c" "$APP/text.c" "$APP/valeton/valeton_frame.c" "$APP/valeton/valeton_state.c" "$APP/valeton/valeton_patch.c" "$APP/valeton/valeton_app.c" "$APP/gp5_store.c" "$APP/gp5_files.c" "$APP/gp5_params.c" "$APP/gp5_ui.c" "$APP/gp5_log.c" ${META:+"$META"} "$FW"/*.c \
          ${BT_SRC[@]+"${BT_SRC[@]}"} ${USB_SRC[@]+"${USB_SRC[@]}"} \
          "$APP/start/vectors.S" "$APP/start/startup.c" "$APP/start/irq.c" "$APP/start/cache.c"; do
   b=$(basename "$f"); X=

@@ -125,6 +125,30 @@ int main(void)
                 ck(memcmp(sent[1].payload + 6, "Patch 001", 9) == 0, "first slot name");
             }
             break;
+        case VALETON_CMD_PATCH_DATA:
+            if (f.flag == VALETON_FLAG_GET) {
+                static const unsigned part[5] = { 98u, 98u, 98u, 98u, 66u };
+                uint8_t rec[VALETON_PATCH_BYTES];
+                unsigned k, off = 0;
+                ck(nsent == 6u, "patch data read: echo + 5 fragments");
+                for (k = 0; nsent == 6u && k < 5u; k++) {
+                    ck(sent[1u + k].kind == 0x05u, "patch fragment kind 0x05");
+                    ck(sent[1u + k].seq == k, "patch fragment seq");
+                    ck(sent[1u + k].n == 2u + part[k], "patch fragment payload length");
+                    ck(sent[1u + k].payload[0] == (k == 0u ? VALETON_FLAG_GET : 0x00u),
+                       "patch fragment flag byte");
+                    ck(sent[1u + k].payload[1] == (k == 0u ? VALETON_CMD_PATCH_DATA : 0x00u),
+                       "patch fragment command byte");
+                    memcpy(rec + off, sent[1u + k].payload + 2, part[k]);
+                    off += part[k];
+                }
+                ck(off == VALETON_PATCH_BYTES, "the five fragments reassemble to 458 bytes");
+                ck(rec[0] == 0xFFu && rec[60] == 0x02u && rec[128] == 0x04u && rec[454] == 0x07u,
+                   "the record carries the measured block skeleton");
+            } else {
+                ck(nsent == 1u, "patch data write: echo only for now");
+            }
+            break;
         case VALETON_CMD_CURRENT:
             if (f.flag == VALETON_FLAG_GET) {
                 ck(nsent == 2u, "current patch read: echo + answer");
@@ -146,6 +170,21 @@ int main(void)
         case VALETON_CMD_CHANGE_PARAM:
         case VALETON_CMD_CHANGE_EFFECT:
             ck(nsent == 3u, "write: echo + status + ack");
+            break;
+        case VALETON_CMD_INFO_10:
+            ck(nsent == 2u, "info read: echo + 75-byte blob");
+            if (nsent == 2u) ck(sent[1].n == 77u && sent[1].payload[1] == VALETON_CMD_INFO_10,
+                                "info blob shape");
+            break;
+        case VALETON_CMD_CONFIG_50:
+            ck(nsent == 2u, "config read: echo + 54-byte blob");
+            if (nsent == 2u) ck(sent[1].n == 56u && sent[1].payload[1] == VALETON_CMD_CONFIG_50,
+                                "config blob shape");
+            break;
+        case VALETON_CMD_STATUS:
+            ck(nsent == 2u, "status read: echo + status frame");
+            if (nsent == 2u) ck(sent[1].n == 3u && sent[1].payload[1] == VALETON_CMD_STATUS,
+                                "status read answer");
             break;
         case VALETON_CMD_TOGGLE_BLOCK:
             ck(nsent == 2u, "toggle: echo + ack");

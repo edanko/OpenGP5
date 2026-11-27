@@ -80,6 +80,40 @@ static void send_slot_list(struct valeton_app *a)
     }
 }
 
+/* The patch record travels as five kind-0x05 fragments: four of 98 data bytes and one of 66.
+ * The first carries flag/cmd; the continuations carry 00 00 in those two positions. */
+static void send_patch_data(struct valeton_app *a)
+{
+    static const unsigned part[5] = { 98u, 98u, 98u, 98u, 66u };
+    uint8_t payload[VALETON_REPLY_MAX];
+    unsigned seq, off = 0, i;
+    for (seq = 0; seq < 5u; seq++) {
+        payload[0] = seq == 0u ? VALETON_FLAG_GET : 0x00u;
+        payload[1] = seq == 0u ? VALETON_CMD_PATCH_DATA : 0x00u;
+        for (i = 0; i < part[seq]; i++)
+            payload[2u + i] = a->state.patch[off + i];
+        off += part[seq];
+        send_payload(a, 0x05u, (uint8_t)seq, payload, 2u + part[seq]);
+    }
+}
+
+/* Replies whose payload the captures give in shape but not in meaning: the stock pedal sends
+ * a fixed-length blob and the app reads fields out of it. The same length and flag/command are
+ * sent with zero values until the fields are decoded, so the app's sequence completes with a
+ * neutral device description rather than stalling on a missing answer. */
+static void send_blob(struct valeton_app *a, uint8_t cmd, unsigned nargs)
+{
+    uint8_t payload[VALETON_REPLY_MAX];
+    unsigned i;
+    if (2u + nargs > sizeof payload)
+        return;
+    payload[0] = VALETON_FLAG_GET;
+    payload[1] = cmd;
+    for (i = 0; i < nargs; i++)
+        payload[2u + i] = 0x00u;
+    send_payload(a, 0x01u, 0u, payload, 2u + nargs);
+}
+
 static void send_current_patch(struct valeton_app *a)
 {
     uint8_t payload[4];
@@ -126,6 +160,22 @@ int valeton_app_handle(struct valeton_app *a, const struct valeton_frame *f)
     case VALETON_CMD_SLOT_LIST:
         if (f->flag == VALETON_FLAG_GET)
             send_slot_list(a);
+        break;
+    case VALETON_CMD_INFO_10:        /* 75-byte device description */
+        if (f->flag == VALETON_FLAG_GET)
+            send_blob(a, VALETON_CMD_INFO_10, 75u);
+        break;
+    case VALETON_CMD_CONFIG_50:      /* 54-byte configuration blob */
+        if (f->flag == VALETON_FLAG_GET)
+            send_blob(a, VALETON_CMD_CONFIG_50, 54u);
+        break;
+    case VALETON_CMD_STATUS:
+        if (f->flag == VALETON_FLAG_GET)
+            send_status(a, VALETON_CMD_STATUS, 0x00u);
+        break;
+    case VALETON_CMD_PATCH_DATA:
+        if (f->flag == VALETON_FLAG_GET)
+            send_patch_data(a);
         break;
     case VALETON_CMD_CURRENT:
         if (f->flag == VALETON_FLAG_GET)

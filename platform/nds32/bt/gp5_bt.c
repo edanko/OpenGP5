@@ -50,7 +50,9 @@ void gp5_bt_start(void)
     /* advertising: flags, the BLE-MIDI service (so MIDI apps find it); scan response: the name */
     static const uint8_t adv[] = { 0x02, 0x01, 0x06, 0x11, 0x07, 0x00, 0xC7, 0xC4, 0x4E, 0xE3, 0x6C, 0x51, 0xA7, 0x33,
                                    0x4B, 0xE8, 0xED, 0x5A, 0x0E, 0xB8, 0x03 };
-    static const uint8_t scan[] = { 0x08, 0x09, 'O', 'p', 'e', 'n', 'G', 'P', '5' };   /* the name ("GP-5" before 1.0) */
+    /* The Valeton Android app matches the pedal by the "GP-5" name prefix (the stock scan
+     * response), so a build carrying the app-compatibility layer advertises that name. */
+    static const uint8_t scan[] = { 0x05, 0x09, 'G', 'P', '-', '5' };
     uint8_t a[6];
     int r;
     address(a);

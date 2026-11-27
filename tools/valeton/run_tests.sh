@@ -6,7 +6,7 @@ OUT=${TMPDIR:-/tmp}/valeton-tests
 mkdir -p "$OUT"
 CC=${CC:-cc}
 CFLAGS="-std=c11 -Wall -Wextra -Werror -O2 -Iplatform/nds32/valeton -Itools/valeton"
-SRC="platform/nds32/valeton/valeton_frame.c platform/nds32/valeton/valeton_state.c \
+SRC="platform/nds32/valeton/valeton_frame.c platform/nds32/valeton/valeton_state.c platform/nds32/valeton/valeton_patch.c \
      platform/nds32/valeton/valeton_app.c"
 
 python3 tools/valeton/gen_fixtures.py
