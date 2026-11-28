@@ -88,13 +88,6 @@ struct amp_state {
     float dc_in, dc_out;                             /* DC blocker after the input clipper    */
 };
 
-/* 10^(db/20) from its series: the tone knobs only need a few percent, and this has no library call */
-static float amp_gain(float db)
-{
-    float x = db * 0.11512925f;
-    return 1.0f + x * (1.0f + x * (0.5f + x * (0.16666667f + x * 0.04166667f)));
-}
-
 static void amp_configure(struct amp_state *s, int model, float bass, float mid, float treble,
                           float pres, float bright)
 {
@@ -104,10 +97,10 @@ static void amp_configure(struct amp_state *s, int model, float bass, float mid,
     s->bass_k = pole_k(st->bass_hz);
     s->treble_k = pole_k(st->treble_hz);
     s->pres_k = pole_k(5000.0f);
-    s->bass_g = amp_gain((bass - 50.0f) * 0.24f);
-    s->treble_g = amp_gain((treble - 50.0f) * 0.24f);
-    s->pres_g = amp_gain((pres - 50.0f) * 0.18f);
-    s->mid_g = amp_gain((mid - 50.0f) * 0.24f) - 1.0f;
+    s->bass_g = db_lin((bass - 50.0f) * 0.24f);
+    s->treble_g = db_lin((treble - 50.0f) * 0.24f);
+    s->pres_g = db_lin((pres - 50.0f) * 0.18f);
+    s->mid_g = db_lin((mid - 50.0f) * 0.24f) - 1.0f;
     s->mid_f = clampi(6.2831853f * st->mid_hz / (float)GP5_SAMPLE_RATE, 0.001f, 1.0f);
     s->mid_damp = clampi(1.0f / st->mid_q, 0.2f, 2.0f);
     s->bright_on = bright > 0.5f;
@@ -165,7 +158,9 @@ static float amp_sample(struct amp_state *s, int model, float x, float gain, flo
     y += (s->pres_g - 1.0f) * (y - s->pres_lp);
 
     y = amp_clip(y * 1.2f, d->clip == 0 ? 0 : 1) * 0.85f;      /* the power stage's own squashing */
-    return y * d->out_trim * (vol * 0.01f);
+    /* an amp's gain knob does not make it louder: the power stage compresses, and the volume sets the
+     * level. This is the compensation that keeps a high-gain model from sitting at full scale. */
+    return y * d->out_trim * (vol * 0.01f) / (1.0f + 0.06f * (g - 1.0f));
 }
 
 #endif /* GP5FX_AMP_H */

@@ -28,4 +28,11 @@ static float pole_k(float hz)
     return clampi(x - x * x * 0.5f + x * x * x * 0.16666667f, 0.0001f, 1.0f);
 }
 
+/* 10^(db/20) from its series: tone and level controls only need a few percent, and this has no library call */
+static float db_lin(float db)
+{
+    float x = db * 0.11512925f;
+    return 1.0f + x * (1.0f + x * (0.5f + x * (0.16666667f + x * 0.04166667f)));
+}
+
 #endif /* GP5FX_UTIL_H */

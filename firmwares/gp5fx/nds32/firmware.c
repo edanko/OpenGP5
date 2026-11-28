@@ -14,6 +14,7 @@
 #include "gp5_ui.h"
 #include "fonts/sans_16.h"
 #include "effect_maps.h"
+#include "effect_maps.h"
 
 static const uint8_t rows[] = { GP5_P_DST_GAIN, GP5_P_DST_TONE, GP5_P_DST_VOL, GP5_P_DST_ON, GP5_P_DLY_MIX, GP5_P_RV_MIX };
 static const int16_t steps[] = { 5, 5, 5, 0, 5, 5 };
@@ -97,19 +98,26 @@ static int32_t scaled(float value, int32_t lo, int32_t hi)
 int fw_app_param(unsigned block, unsigned param, float value)
 {
     switch (block) {
-    case 2: {                                                 /* DST: the drive slot */
+    case 2: {                                                 /* DST: the drive slot, per model */
         int model = (int)gp5_param(GP5_P_DST_MODEL);
         int id;
-        if (model < 0 || model >= 10 || param >= 6u) return 0;
+        if (model < 0 || model >= DST_MODELS || param >= 6u) return 0;
         id = dst_app_map[model][param];
         if (id < 0) return 0;
         gp5_param_set((unsigned)id, scaled(value, 0, 100));
         return 1;
     }
-    case 3:                                                   /* AMP: the tone stack's three bands */
-        if (param == 3u) { gp5_param_set(GP5_P_AMP_BASS, scaled(value, 0, 100)); return 1; }
-        if (param == 4u) { gp5_param_set(GP5_P_AMP_MID, scaled(value, 0, 100)); return 1; }
-        if (param == 5u) { gp5_param_set(GP5_P_AMP_TREBLE, scaled(value, 0, 100)); return 1; }
+    case 3: {                                                 /* AMP: the amp slot, per model */
+        int model = (int)gp5_param(GP5_P_AMP_MODEL);
+        int id;
+        if (model < 0 || model >= AMP_MODELS || param >= 8u) return 0;
+        id = amp_app_map[model][param];
+        if (id < 0) return 0;
+        gp5_param_set((unsigned)id, scaled(value, 0, 100));
+        return 1;
+    }
+    case 4:                                                   /* CAB: the cabinet's volume */
+        if (param == 0u) { gp5_param_set(GP5_P_CAB_VOL, scaled(value, 0, 100)); return 1; }
         return 0;
     case 6:                                                   /* MOD: chorus rate (Hz), depth, mix */
         if (param == 0u) { gp5_param_set(GP5_P_CH_RATE, scaled(value * 100.0f, 10, 800)); return 1; }

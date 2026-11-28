@@ -23,7 +23,9 @@
     P(AMP_PRES,   "Presence",    "Amp",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     C(AMP_BRIGHT, "Bright",      "Amp",   2, "Off|On", 0,              GP5_P_DSP | GP5_P_PRESET)                \
     P(AMP_VOL,    "Amp VOL",     "Amp",   0,  100,  60, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
-    C(CAB_ON,     "Cabinet",     "Amp",   2, "Off|On", 1,              GP5_P_DSP)                               \
+    P(CAB_MODEL,  "Cab Model",   "Cab",   0,   19,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
+    C(CAB_ON,     "Cabinet",     "Cab",   2, "Off|On", 1,              GP5_P_DSP)                               \
+    P(CAB_VOL,    "Cab VOL",     "Cab",   0,  100,  80, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(CH_RATE,    "Rate",        "Chorus", 10, 800,  50, GP5_U_CUSTOM,  GP5_P_DSP | GP5_P_PRESET)               \
     P(CH_DEPTH,   "Depth",       "Chorus",  0, 100,  40, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)               \
     P(CH_MIX,     "Chorus Mix",  "Chorus",  0, 100,   0, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)               \
