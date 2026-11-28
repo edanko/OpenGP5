@@ -54,9 +54,18 @@ PRE_MAP = {
     "treble": "GP5_P_PRE_TREBLE", "sense": "GP5_P_PRE_SENSE", "range": "GP5_P_PRE_RANGE",
     "q": "GP5_P_PRE_Q", "mix": "GP5_P_PRE_MIX", "mode": "GP5_P_PRE_MODE",
     "depth": "GP5_P_PRE_DEPTH", "rate": "GP5_P_PRE_RATE", "low": "GP5_P_PRE_LOW",
-    "high": "GP5_P_PRE_HIGH",
+    "high": "GP5_P_PRE_HIGH", "detune": "GP5_P_PRE_DET", "dry": "GP5_P_PRE_DRY",
+    "h-vol": "GP5_P_PRE_HVOL", "l-vol": "GP5_P_PRE_LVOL", "wet": "GP5_P_PRE_HVOL",
 }
 NR_MAP = { "thre": "GP5_P_NR_THRE" }
+# the harmoniser models reuse the catalogue's names with different meanings: Clean Octa's High/Low are
+# levels, Harmony's are semitones, Detune's Wet drives both voices and its Dry is the dry level.
+PITCH_OVERRIDES = {
+    "Clean Octa": {"high": "GP5_P_PRE_HVOL", "low": "GP5_P_PRE_LVOL"},
+    "Harmony":    {"high": "GP5_P_PRE_UP",   "low": "GP5_P_PRE_DOWN",
+                   "h-vol": "GP5_P_PRE_HVOL", "l-vol": "GP5_P_PRE_LVOL"},
+    "Detune":     {"detune": "GP5_P_PRE_DET", "wet": "GP5_P_PRE_HVOL"},
+}
 SLOTS = {"NR": (0, 1, NR_MAP), "PRE": (1, 8, PRE_MAP), "DST": (2, 6, NAME_MAP), "AMP": (3, 8, AMP_MAP),
          "MOD": (6, 8, MOD_MAP), "DLY": (7, 8, DLY_MAP), "RVB": (8, 8, RVB_MAP)}
 
@@ -83,10 +92,13 @@ def main():
     counts = {}
     for slot, (block, width, names) in SLOTS.items():
         rows = []
+        overrides = PITCH_OVERRIDES if slot == "PRE" else {}
         for e in slot_effects(cat, slot):
             ids = []
+            special = overrides.get(e["title"], {})
             for p in e["params"][:width]:
-                ids.append(names.get(p["name"].strip().lower(), -1))
+                ctl = p["name"].strip().lower()
+                ids.append(special.get(ctl, names.get(ctl, -1)))
             while len(ids) < width:
                 ids.append(-1)
             rows.append((e["title"], ids))

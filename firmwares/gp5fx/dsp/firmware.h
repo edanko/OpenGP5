@@ -28,6 +28,7 @@
 
 static struct gate_state gate;
 static struct pre_state pre;
+static float pitch_line[PITCH_WIN * 2u] GP5_LARGE;      /* the harmoniser's delay line */
 static unsigned nr_on = 1, pre_on = 1;
 static int pre_model = 3;
 static unsigned nr_retune, pre_retune;
@@ -43,6 +44,7 @@ static void pre_setup(void)
     if (m < 0) m = 0;
     if (m >= PRE_MODELS) m = PRE_MODELS - 1;
     pre_model = m;
+    pre.pitch.buf = pitch_line;
     pre_configure(&pre, pre_model, (float)gp5_param(GP5_P_PRE_GAIN), (float)gp5_param(GP5_P_PRE_VOL),
                   (float)gp5_param(GP5_P_PRE_SUSTAIN), (float)gp5_param(GP5_P_PRE_ATTACK),
                   (float)gp5_param(GP5_P_PRE_CLIP), (float)gp5_param(GP5_P_PRE_BASS),
@@ -51,7 +53,10 @@ static void pre_setup(void)
                   (float)gp5_param(GP5_P_PRE_RANGE), (float)gp5_param(GP5_P_PRE_Q),
                   (float)gp5_param(GP5_P_PRE_MIX), (unsigned)gp5_param(GP5_P_PRE_MODE),
                   (float)gp5_param(GP5_P_PRE_DEPTH), (float)gp5_param(GP5_P_PRE_RATE),
-                  (float)gp5_param(GP5_P_PRE_LOW), (float)gp5_param(GP5_P_PRE_HIGH));
+                  (float)gp5_param(GP5_P_PRE_LOW), (float)gp5_param(GP5_P_PRE_HIGH),
+                  (float)gp5_param(GP5_P_PRE_UP), (float)gp5_param(GP5_P_PRE_DOWN),
+                  (float)gp5_param(GP5_P_PRE_DET), (float)gp5_param(GP5_P_PRE_HVOL),
+                  (float)gp5_param(GP5_P_PRE_LVOL), (float)gp5_param(GP5_P_PRE_DRY));
 }
 
 /* ------------------------------------------------------------------------------------ DST: the drive slot */
@@ -207,6 +212,7 @@ static void chain_reset(void)                                   /* clear every f
     mod = (struct mod_state){ 0 };
     gate = (struct gate_state){ 0 };
     pre = (struct pre_state){ 0 };
+    for (i = 0; i < PITCH_WIN * 2u; i++) pitch_line[i] = 0.0f;
     for (i = 0; i < DL_BUF; i++) dl_buf[i] = 0;
     dly = (struct dly_state){ 0 };
     for (i = 0; i < RV_COMB_LINE; i++) { rv_comb_buf[0][i] = rv_comb_buf[1][i] = 0; rv_comb_buf[2][i] = rv_comb_buf[3][i] = 0; }
@@ -252,7 +258,7 @@ static void fw_param(uint32_t id, int32_t value)
     if (id == GP5_P_NR_ON) nr_on = (unsigned)gp5_param(GP5_P_NR_ON);
     else if (id == GP5_P_NR_THRE || id == GP5_P_NR_DECAY) nr_retune = 1;
     if (id == GP5_P_PRE_ON) pre_on = (unsigned)gp5_param(GP5_P_PRE_ON);
-    else if (id >= GP5_P_PRE_MODEL && id <= GP5_P_PRE_HIGH) pre_retune = 1;
+    else if (id >= GP5_P_PRE_MODEL && id <= GP5_P_PRE_DRY) pre_retune = 1;   /* every PRE knob re-derives its slot */
     if (id == GP5_P_RVB_ON) rvb_on = (unsigned)gp5_param(GP5_P_RVB_ON);
     else if (id == GP5_P_RVB_MODEL || id == GP5_P_RVB_MIX || id == GP5_P_RVB_DECAY ||
              id == GP5_P_RVB_DAMP || id == GP5_P_RVB_PREDLY || id == GP5_P_RVB_MOD ||

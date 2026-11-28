@@ -57,8 +57,8 @@
     P(NR_ON,      "Noise Gate",  "Input",   0,   1,   1, GP5_U_NONE,    GP5_P_DSP)                               \
     P(NR_THRE,    "Gate Thre",   "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(NR_DECAY,   "Gate Decay",  "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
-    P(PRE_MODEL,  "Pre",   "Input",   0,   6,   3, GP5_U_CUSTOM,    GP5_P_DSP | GP5_P_PRESET)                \
-    P(PRE_ON,     "Pre",         "Input",   0,   1,   1, GP5_U_NONE,    GP5_P_DSP)                               \
+    P(PRE_MODEL,  "Pre",   "Input",    0,    9,   3, GP5_U_CUSTOM,    GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_ON,     "Pre On",         "Input",   0,   1,   1, GP5_U_NONE,    GP5_P_DSP)                               \
     P(PRE_GAIN,   "Pre Gain",    "Input",   0, 100,  20, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(PRE_VOL,    "Pre VOL",     "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(PRE_SUSTAIN,"Sustain",     "Input",   0, 100,  20, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
@@ -76,4 +76,10 @@
     P(PRE_DEPTH,  "Wah Depth",   "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(PRE_RATE,   "Wah Rate",    "Input",  10, 1000, 50, GP5_U_CUSTOM,  GP5_P_DSP | GP5_P_PRESET)                \
     P(PRE_LOW,    "Wah Low",     "Input",   0, 100,  25, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
-    P(PRE_HIGH,   "Wah High",    "Input",   0, 100,  60, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)
+    P(PRE_HIGH,   "Wah High",    "Input",   0, 100,  60, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_UP,     "Harm Up",     "Input",   0,  24,  12, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_DOWN,   "Harm Down",   "Input",   0,  24,  12, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_DET,    "Detune",      "Input",   0,  50,  25, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_HVOL,   "High VOL",    "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_LVOL,   "Low VOL",     "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_DRY,    "Pitch Dry",   "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)

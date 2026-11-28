@@ -18,9 +18,9 @@ static const int8_t pre_app_map[10][8] = {
     /* Beefy Boost      */ {             GP5_P_PRE_GAIN,              GP5_P_PRE_VOL,             GP5_P_PRE_BASS,           GP5_P_PRE_TREBLE,                         -1,                         -1,                         -1,                         -1 },
     /* Toucher          */ {            GP5_P_PRE_SENSE,            GP5_P_PRE_RANGE,                GP5_P_PRE_Q,              GP5_P_PRE_MIX,             GP5_P_PRE_MODE,                         -1,                         -1,                         -1 },
     /* Crier            */ {            GP5_P_PRE_DEPTH,             GP5_P_PRE_RATE,              GP5_P_PRE_VOL,              GP5_P_PRE_LOW,                GP5_P_PRE_Q,             GP5_P_PRE_HIGH,                         -1,                         -1 },
-    /* Clean Octa       */ {              GP5_P_PRE_LOW,             GP5_P_PRE_HIGH,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1 },
-    /* Harmony          */ {             GP5_P_PRE_HIGH,              GP5_P_PRE_LOW,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1 },
-    /* Detune           */ {                         -1,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Clean Octa       */ {             GP5_P_PRE_LVOL,             GP5_P_PRE_HVOL,              GP5_P_PRE_DRY,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Harmony          */ {               GP5_P_PRE_UP,             GP5_P_PRE_DOWN,              GP5_P_PRE_DRY,             GP5_P_PRE_HVOL,             GP5_P_PRE_LVOL,                         -1,                         -1,                         -1 },
+    /* Detune           */ {              GP5_P_PRE_DET,             GP5_P_PRE_HVOL,              GP5_P_PRE_DRY,                         -1,                         -1,                         -1,                         -1,                         -1 },
 };
 
 /* block 2: DST, 10 models */

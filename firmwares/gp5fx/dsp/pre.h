@@ -20,28 +20,51 @@ enum pre_type {
     PRE_ENHANCER,
     PRE_WAH_ENV,             /* the filter follows the playing (Toucher)          */
     PRE_WAH_LFO,             /* the filter sweeps on its own (Crier)              */
+    PRE_PITCH,               /* the harmoniser family (Clean Octa, Harmony, Detune) */
 };
+
+enum pre_pitch { PITCH_NONE = 0, PITCH_OCTAVE, PITCH_HARMONY, PITCH_DETUNE };
 
 struct pre_desc {
     const char *name;
     uint8_t type;
+    uint8_t pitch;           /* for PRE_PITCH: which of the three it is        */
     float gain_db;           /* the model's own starting gain                     */
     float bass_db, treble_db;/* its tone shaping at the knobs' default            */
     float clip;              /* how hard the compressor model clips its output     */
 };
 
 static const struct pre_desc pre_table[] = {
-    /* name            type          gain  bass  treble  clip */
-    { "Comprosso",    PRE_COMP,     6.0f, 0.0f,  0.0f,   0.0f },
-    { "Comparoma 4",  PRE_COMP,     9.0f, 0.0f,  0.0f,   0.5f },
-    { "Enhancer",     PRE_ENHANCER, 3.0f, 0.0f,  3.0f,   0.0f },
-    { "Micro Boost",  PRE_BOOST,    9.0f, 0.0f,  0.0f,   0.0f },
-    { "Beefy Boost",  PRE_BOOST,    6.0f, 3.0f,  2.0f,   0.0f },
-    { "Toucher",      PRE_WAH_ENV,  0.0f, 0.0f,  0.0f,   0.0f },
-    { "Crier",        PRE_WAH_LFO,  0.0f, 0.0f,  0.0f,   0.0f },
+    /* name            type          pitch          gain  bass  treble  clip */
+    { "Comprosso",    PRE_COMP,     PITCH_NONE,    6.0f, 0.0f,  0.0f,   0.0f },
+    { "Comparoma 4",  PRE_COMP,     PITCH_NONE,    9.0f, 0.0f,  0.0f,   0.5f },
+    { "Enhancer",     PRE_ENHANCER, PITCH_NONE,    3.0f, 0.0f,  3.0f,   0.0f },
+    { "Micro Boost",  PRE_BOOST,    PITCH_NONE,    9.0f, 0.0f,  0.0f,   0.0f },
+    { "Beefy Boost",  PRE_BOOST,    PITCH_NONE,    6.0f, 3.0f,  2.0f,   0.0f },
+    { "Toucher",      PRE_WAH_ENV,  PITCH_NONE,    0.0f, 0.0f,  0.0f,   0.0f },
+    { "Crier",        PRE_WAH_LFO,  PITCH_NONE,    0.0f, 0.0f,  0.0f,   0.0f },
+    { "Clean Octa",   PRE_PITCH,    PITCH_OCTAVE,  0.0f, 0.0f,  0.0f,   0.0f },
+    { "Harmony",      PRE_PITCH,    PITCH_HARMONY, 0.0f, 0.0f,  0.0f,   0.0f },
+    { "Detune",       PRE_PITCH,    PITCH_DETUNE,  0.0f, 0.0f,  0.0f,   0.0f },
 };
 
 #define PRE_MODELS ((int)(sizeof pre_table / sizeof pre_table[0]))
+
+/* ------------------------------------------------------------------ the harmoniser's pitch shifters
+ *
+ * A delay line read by a head that moves faster or slower than the write head resamples the signal: the
+ * head sweeping from the whole window down to nothing gives one shifted copy, and because the ends of the
+ * sweep are what would tear the sound, two heads half a window apart cross-fade. Each direction (up and
+ * down) has its own pair, so a harmony can put a fifth above and a fourth below at once.
+ */
+#define PITCH_WIN 1024u                          /* samples per sweep: 23 ms at 44.1 kHz */
+
+struct pitch_state {
+    float *buf;                                  /* the caller's line (DSP large memory) */
+    unsigned pos;
+    float up_phase[2], dn_phase[2];
+    float up_step, dn_step;                      /* per-sample sweep rate, (ratio - 1) / window */
+};
 
 struct pre_state {
     float gain, vol;                  /* the model's gain and the VOL knob          */
@@ -54,12 +77,16 @@ struct pre_state {
     float bp_low, bp_band, lfo_phase, lfo_inc, wah_q;
     float wah_min, wah_max, wah_centre, wah_mid, wah_span;
     unsigned wah_up;
+    /* the harmoniser */
+    struct pitch_state pitch;
+    float up_mix, dn_mix, dry_mix;
 };
 
 static void pre_configure(struct pre_state *s, int model, float gain, float vol, float sustain,
                           float attack, float clip, float bass, float treble, float bright,
                           float plus3, float sense, float range, float q, float mix, unsigned mode,
-                          float depth, float rate, float low, float high)
+                          float depth, float rate, float low, float high,
+                          float up_semi, float down_semi, float detune, float hv, float lv, float dry)
 {
     const struct pre_desc *d = &pre_table[model];
     float g = d->gain_db + gain * 0.18f;                        /* the Gain knob adds up to 18 dB        */
@@ -95,7 +122,54 @@ static void pre_configure(struct pre_state *s, int model, float gain, float vol,
     s->lfo_phase = 0.0f;
     s->lfo_inc = (0.1f + rate * 0.01f * 9.9f) / (float)GP5_SAMPLE_RATE;   /* 0.1 .. 10 Hz */
     s->wah_up = mode ? 0u : 1u;
+    /* the harmoniser: semitones (or cents) to a sweep rate. 2^(n/12) is exp(n * ln 2 / 12) */
+    {
+        float up = up_semi > 0.0f ? up_semi : 0.0f;
+        float dn = down_semi > 0.0f ? down_semi : 0.0f;
+        float cents = 0.0f;
+
+        if (d->pitch == PITCH_OCTAVE) { up = 12.0f; dn = 12.0f; }
+        else if (d->pitch == PITCH_DETUNE) { cents = detune; up = 0.0f; dn = 0.0f; }
+
+        s->pitch.up_step = (expf((up * 0.0577623f) + cents * 0.000577623f) - 1.0f) / (float)PITCH_WIN;
+        s->pitch.dn_step = (expf(-((dn * 0.0577623f) + cents * 0.000577623f)) - 1.0f) / (float)PITCH_WIN;
+        s->up_mix = hv * 0.01f;
+        s->dn_mix = lv * 0.01f;
+        s->dry_mix = dry * 0.01f;
+        if (d->pitch == PITCH_DETUNE) s->up_mix = s->dn_mix = hv * 0.01f;   /* its Wet knob */
+    }
     (void)mix; (void)sense; (void)range;
+}
+
+/* The shifter: one write into the line, two heads half a window apart whose delays sweep from the whole
+ * window down to nothing, cross-faded so the ends of each sweep do not tear. */
+static float pitch_read(const struct pitch_state *p, float delay)
+{
+    const unsigned n = PITCH_WIN * 2u;
+    float r = (float)p->pos - delay;
+    unsigned i, j;
+    float fr;
+    while (r < 0.0f) r += (float)n;
+    i = (unsigned)r; if (i >= n) i = n - 1u;
+    fr = r - (float)i;
+    j = i + 1u >= n ? 0u : i + 1u;
+    return p->buf[i] + fr * (p->buf[j] - p->buf[i]);
+}
+
+static float pitch_shift(struct pitch_state *p, float step, float *phase)
+{
+    float out = 0.0f;
+    unsigned v;
+    for (v = 0; v < 2u; v++) {
+        float ph = phase[v];
+        float w = sinf(3.14159265f * ph);                 /* quadrature pair: the two windows sum to one */
+        out += pitch_read(p, (float)PITCH_WIN * (1.0f - ph)) * w;
+        ph += step;
+        if (ph >= 1.0f) ph -= 1.0f;
+        if (ph < 0.0f) ph += 1.0f;
+        phase[v] = ph;
+    }
+    return out;
 }
 
 static float pre_sample(struct pre_state *s, int model, float x)
@@ -126,6 +200,14 @@ static float pre_sample(struct pre_state *s, int model, float x)
         s->bass_lp += s->bass_k * (y - s->bass_lp);
         s->treble_lp += s->treble_k * (y - s->treble_lp);
         y = s->bass_lp * db_lin(s->bass_db) + (s->treble_lp - s->bass_lp) * db_lin(s->treble_db);
+        break;
+    }
+    case PRE_PITCH: {
+        float up = pitch_shift(&s->pitch, s->pitch.up_step, s->pitch.up_phase);
+        float dn = pitch_shift(&s->pitch, s->pitch.dn_step, s->pitch.dn_phase);
+        s->pitch.buf[s->pitch.pos] = x;
+        s->pitch.pos = (s->pitch.pos + 1u) % (PITCH_WIN * 2u);
+        y = s->dry_mix * x + s->up_mix * up + s->dn_mix * dn;
         break;
     }
     case PRE_WAH_ENV:
