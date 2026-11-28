@@ -113,6 +113,49 @@ knob has no output compensation the way a real amp's volume does; that belongs w
 
 ## What is in the repository meanwhile
 
-`firmwares/gp5fx` stays as a working, clearly-labelled reference chain so the app, the parameters and the
-DSP link can be exercised end to end. Any future Valeton-derived voice will replace its blocks, not hide
-inside them.
+`firmwares/gp5fx` began as a working, clearly-labelled reference chain so the app, the parameters and the
+DSP link could be exercised end to end. It has since grown the ten slots described above, each measured on
+the pedal; the parts that Valeton's own effect modules program into the float coprocessor (see the top of
+this page) are still a modelling job, not a port of their coefficients.
+
+## Where the port stands (2026-11-28)
+
+Every slot the app lists now has an implementation in `firmwares/gp5fx`, and each was measured on the pedal
+rather than assumed:
+
+| slot | models | verified on the pedal by |
+|---|---|---|
+| NR (gate) | 1 | threshold closes and opens on the test signal |
+| PRE (input) | 10 | boosts/compressors by level and THD; the harmoniser by measured pitch |
+| DST (drive) | 10 | **all ten sound, all distinct** (model sweep) |
+| AMP | 32 | model selection reaches the DSP; gain knob spans its range |
+| CAB | 20 of 40 | all twenty built-in cabs sound and are distinct; the twenty user-IR slots have no model yet |
+| EQ | 5 | **+25.0 dB** at a band with its knob at 100, **-25.0 dB** at 0, measured on white noise; on the pedal +24.2 dB at 125 Hz and +25.1 dB at 4 kHz |
+| MOD | 11 | every model distinct; tremolo rate and depth measured |
+| DLY | 10 | echo spacing follows the Time knob; every model distinct |
+| RVB | 10 | tail length follows Decay; every model distinct |
+| N→S (Tone Catch) | 80 | one tone shaper (the captures' curves are not in the research): Bass +10.3 dB at 80 Hz, Treble +10.0 dB at 8 kHz on the pedal |
+
+**The harmoniser** (Clean Octa, Harmony, Detune) is a dual-tap cross-faded shifter: 440 Hz reads **871 Hz**
+an octave up, **225 Hz** an octave down and **655 Hz** at +7 semitones, measured on the pedal. Its windows
+were four `sinf` calls a sample until they became a 129-point table in flash, which took the pitch models
+from 108k to 78k cycles a block with the shift unchanged.
+
+**The model sweep** (`tools/valeton/model_sweep.py`) walks every model with the other slots off, plays a
+fixed noise-plus-tone signal and reports silent models and models indistinguishable from another in the
+same slot. It found two real defects: *Pure Eko* and *Slapback* were literally the same delay (the slapback
+now sits in the warm family), and two amp rows collapse onto the same settings (Dizzle VH B and Eddie 51
+differ only in output trim; the two Acoustic Preamps are identical rows because the catalogue gives them the
+same controls and no capture exists).
+
+**Preset slots** are sixteen, which is what one ~388-byte record each and the platform's 8 KB store allow.
+The app is told that number (`valeton_app_set_slots`) and lists exactly those slots, so it cannot offer one
+the firmware cannot keep; saving into slot 15 and loading it back was verified on the pedal.
+
+**Cost per block** measured one slot at a time: drive 48k, amp 47k, cabinet 37k, EQ 43k, mod 43k, delay 48k,
+reverb 106k, input 36k, harmoniser 78k of the 278k budget. Their sum is close to the budget, so a full chain
+is the case to watch - and it was verified by its outcome rather than by the counters: a heavy preset with
+nine blocks on plays a steady noise signal at -24 dBFS with every half-second window within 2.4 dB and no
+silent gap, while eight parameter changes arrive during playback. The platform's own worst-block counter is
+not usable for this: its "last block" field is frozen, its maximum is dominated by whichever heavy block
+happens first, and the late-block counter never moves because this build processes blocks on demand.
