@@ -246,6 +246,7 @@ static float chain_sample(float x)
 {
     float wet, y;
 
+
     if (dst_on)
         x = drive_sample(&drive, dst_model, x,
                          (float)gp5_param(GP5_P_DST_GAIN), (float)gp5_param(GP5_P_DST_TONE),

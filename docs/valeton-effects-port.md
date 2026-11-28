@@ -85,12 +85,18 @@ Measured with the chain bypassed, the rig is flat from 100 Hz to 6.4 kHz within 
 input gives about -42 dBFS at the capture with 0.0 % THD: the path is linear and has headroom, which is
 what makes it usable as a reference for the stock pedal's own measurements.
 
-**Open:** with the AMP slot enabled the pedal's measured response does not match the same settings
-rendered on the computer (offline flat at -35.0 dB for 100/400/1600 Hz; on the pedal 100 Hz was 32 dB
-above 400 Hz and both were far below the expected level). The DSP code is right on the host, so the
-difference is in the pedal's run: the next step is to bisect it (parameter-change transients in the
-biquads, the amp's gain staging at the pedal's internal level, or the audio path's own level between
-the blocks).
+**What the rig proved.** With the drive slot at gain 100 the capture shows **22.2 % THD**, matching the
+DSP's own self-test (about 25 %): the capture really is the firmware's output, so the rig measures the
+chain and not the input path. Two measurement bugs were found and fixed in the tool (the analysis window
+wandered off the tone, and the THD subcommand still used the old window maths).
+
+**Open (the real one).** With the AMP slot enabled the *live* output carries broadband energy instead of
+the tone: at 400 Hz the fundamental is 37 dB down while 60-300 Hz, 900 Hz-3 kHz and above 3 kHz are all
+much louder than in bypass, and the THD at 220 Hz is 37 %. The DSP's own self-test of the same settings
+(which calls `chain_reset()` first) reports a clean chain instead, so the difference is **state carried
+in the live path**, not the arithmetic: the next round should bisect the amp's biquad state handling
+(coefficients are recomputed on parameter changes while `z1`/`z2` keep the previous settings' state, and
+the amp state is not cleared in `chain_reset()`).
 
 ## What is ported so far
 

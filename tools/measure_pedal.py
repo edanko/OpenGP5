@@ -63,14 +63,20 @@ def play_record(play, rec, wave_path, seconds):
     return data.reshape(-1, 2)[:, 0]
 
 
-def find_signal(rec, lo=-0.02, hi=-0.02):
-    """the loudest contiguous stretch, so a silent lead-in and tail do not enter the maths"""
+def find_signal(rec, min_seconds=0.3):
+    """the strongest stretch of at least min_seconds, so the silent lead-in and tail never enter the maths"""
     env = np.convolve(np.abs(rec), np.ones(256) / 256, mode="same")
     peak = env.max()
     if peak <= 0:
         return 0, len(rec)
-    idx = np.nonzero(env > peak * 0.05)[0]
-    return int(idx[0]), int(idx[-1] + 1)
+    loud = np.nonzero(env > peak * 0.5)[0]                    # the core of the tone, not its quiet edges
+    if len(loud) == 0:
+        return 0, len(rec)
+    centre = int(loud[len(loud) // 2])
+    half = max(int(min_seconds * SR) // 2, 1)
+    a = max(0, centre - half)
+    b = min(len(rec), centre + half)
+    return a, b
 
 
 def goertzel(x, f, sr=SR):
@@ -132,8 +138,8 @@ def thd(args):
         write_wav(f.name, tone)
         tone_path = f.name
     x = play_record(play, rec, tone_path, 3.5)
-    a, b = find_signal(x)
-    seg = x[a + SR // 2: b - SR // 4]
+    a, b = find_signal(x, min_seconds=1.0)
+    seg = x[a + int(0.1 * SR): b - int(0.1 * SR)]
     if len(seg) < SR // 4:
         sys.exit("no signal recorded")
     spec = np.abs(np.fft.rfft(seg * np.hanning(len(seg))))
