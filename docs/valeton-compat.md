@@ -161,6 +161,13 @@ timestamps, the last is the SysEx end, but the payload between them is the nibbl
 the `0xF0` that starts a SysEx**. The app parses MIDI, so a frame whose opener is missing is not a frame it can
 act on - which fits an empty pedal screen while notifications keep arriving.
 
+The `0xF0` was never missing from the *stream*: `proto_reply` builds the whole envelope and the platform's
+USB-MIDI conversion copies every byte, `F0` included. What was wrong is the *split*: the notification pump took
+`min(mtu - 8, 239)` bytes per notification, which cuts wherever the boundary falls, so the app regularly got a
+notification that began in the middle of a frame, with no opener, and an app that decodes one notification at a
+time cannot act on that. The pump now ends a notification at the frame's `F7` when the frame starts in it, so a
+frame that fits in one notification - all of them do at an MTU of 247 - arrives whole.
+
 What the app's screen still shows is empty effect slots: the app is not getting the patch data it wants, so the
 application-level exchange over BLE is the next thing to look at. Two smaller notes: the pedal's first
 connection events report `0 rx` before data starts flowing, and the app's device list only takes a synthetic tap
