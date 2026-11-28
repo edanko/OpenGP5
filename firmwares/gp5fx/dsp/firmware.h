@@ -507,9 +507,41 @@ static int self_test(void)
     return 1;
 }
 
+/* ---- the hardware probe -------------------------------------------------------------------------
+ * The coprocessor at 0x28000000 is not documented anywhere: the vendor's modules write coefficient
+ * blocks into it and the audio maths happens there, but what it computes and where its samples come
+ * from are unknown. Probing it from the processor that shares its bus is how those answers are found,
+ * so these two commands exist: 0x7F41 writes a word, 0x7F40 reads words back. They are a diagnostic,
+ * not part of the signal path.
+ *   0x7F40  [cmd][len][addr u32][count u8]        -> [cmd][len][ok u8][count words]
+ *   0x7F41  [cmd][len][addr u32][value u32]       -> ack
+ */
+static uint32_t probe_u32(const uint8_t *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
+
 static int fw_command(uint32_t cmd, const uint8_t *payload, uint32_t n)
 {
     (void)payload; (void)n;
     if (cmd == 0x7F11u) return self_test();                       /* the DSP's own measurement of the chain */
+    if (cmd == 0x7F41u && n >= 12u) {                             /* write one word of the bus */
+        volatile uint32_t *a = (volatile uint32_t *)(uintptr_t)probe_u32(payload + 4);
+        *a = probe_u32(payload + 8);
+        return 1;
+    }
+    if (cmd == 0x7F40u && n >= 9u) {                              /* read words back */
+        uint8_t r[4 + 1 + 16 * 4];
+        uint32_t addr = probe_u32(payload + 4);
+        unsigned cnt = payload[8], i;
+        if (cnt > 16u) cnt = 16u;
+        r[0] = (uint8_t)cmd; r[1] = (uint8_t)(cmd >> 8);
+        r[2] = (uint8_t)(1u + cnt * 4u); r[3] = 0u;
+        r[4] = 1u;
+        for (i = 0; i < cnt; i++) {
+            uint32_t v = *(volatile uint32_t *)(uintptr_t)(addr + 4u * i);
+            r[5u + 4u * i] = (uint8_t)v; r[6u + 4u * i] = (uint8_t)(v >> 8);
+            r[7u + 4u * i] = (uint8_t)(v >> 16); r[8u + 4u * i] = (uint8_t)(v >> 24);
+        }
+        gp5_reply(r, 5u + cnt * 4u);
+        return 1;
+    }
     return 0;                                                    /* the platform acknowledges unknown commands */
 }
