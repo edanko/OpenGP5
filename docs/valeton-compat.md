@@ -134,6 +134,7 @@ python3 tools/simulate.py tremolo
 | M1 codec | **done** — `platform/nds32/valeton/valeton_frame.{h,c}`; host test round-trips all 269 captured frames byte-for-byte |
 | M2 session | **done** — echo, `12 45`/`14 08 00`, 20+1-fragment slot list, current-patch read/write; 26/26 captured requests replay with the stock reply shapes |
 | M3 patch data | **structural** — the 458-byte record's measured block skeleton is served in the stock five-fragment shape; parameter/effect field offsets still to be confirmed on hardware |
+| app preset selection | **done** — `0x43` now loads the matching platform preset (verified on the pedal: saved Amp Model 9 / Gain 77 / Drive Model 6 / Gain 33 into preset 1, changed everything, and the app's preset-1 selection restored all four) |
 | app effect/block control | **done** — `0x47` (change effect in block) maps the catalogue's effect id onto the firmware's model, `0x49` (toggle block) switches drive/amp/cabinet; verified on the pedal (Rat -> model 6, Marshell 800 -> model 9, BritGN 4x12 -> model 10, User IR ids ignored) |
 | start-up replies | **structural** — status (0x45) answered, 0x10/0x50 answered with the captured lengths and zero values |
 | BLE identity | advertised name is `GP-5` (scan response and GAP name) |

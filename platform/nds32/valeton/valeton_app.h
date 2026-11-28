@@ -30,6 +30,9 @@ typedef void (*valeton_effect_fn)(void *ctx, unsigned block, uint32_t effect_id)
 /* The app switched a block on or off: block index and 0/1. Optional. */
 typedef void (*valeton_block_fn)(void *ctx, unsigned block, unsigned on);
 
+/* The app selected a preset: the patch number. Optional. */
+typedef void (*valeton_patch_fn)(void *ctx, unsigned number);
+
 struct valeton_app {
     struct valeton_state state;
     valeton_send_fn send;
@@ -40,6 +43,8 @@ struct valeton_app {
     void *effect_ctx;
     valeton_block_fn block;
     void *block_ctx;
+    valeton_patch_fn patch;
+    void *patch_ctx;
 };
 
 /* Commands as the app sends them (kind 0x01, flag 0x11 = write, 0x12 = read). */
@@ -67,6 +72,7 @@ void valeton_app_init(struct valeton_app *a, valeton_send_fn send, void *ctx);
 void valeton_app_set_param_hook(struct valeton_app *a, valeton_param_fn fn, void *ctx);
 void valeton_app_set_effect_hook(struct valeton_app *a, valeton_effect_fn fn, void *ctx);
 void valeton_app_set_block_hook(struct valeton_app *a, valeton_block_fn fn, void *ctx);
+void valeton_app_set_patch_hook(struct valeton_app *a, valeton_patch_fn fn, void *ctx);
 
 /* Handle one request. Returns 1 when the frame belongs to the app and was answered (always
  * echoed), 0 when it is not an app frame and the caller should keep its own handling. */

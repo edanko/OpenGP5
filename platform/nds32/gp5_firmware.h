@@ -63,6 +63,9 @@ int fw_app_param(unsigned block, unsigned param, float value);
 int fw_app_effect(unsigned block, uint32_t effect_id);
 int fw_app_block_on(unsigned block, unsigned on);
 
+/* The app selected a preset (command 0x43). The firmware loads the matching sound. */
+int fw_app_patch(unsigned number);
+
 /* ---- provided by the platform (1.0) ---- */
 unsigned gp5_knob(void);                  /* the volume knob, 0..255 (filtered) */
 void gp5_level_own(int own);              /* 1: the firmware sets the output level (gp5_level_set); 0 (the default):

@@ -141,6 +141,12 @@ int fw_app_block_on(unsigned block, unsigned on)
     }
 }
 
+/* The app picked a preset (command 0x43): load it, so the sound changes the way the app's grid shows. */
+int fw_app_patch(unsigned number)
+{
+    return gp5_preset_load(number) ? 1 : 0;
+}
+
 int fw_app_param(unsigned block, unsigned param, float value)
 {
     switch (block) {

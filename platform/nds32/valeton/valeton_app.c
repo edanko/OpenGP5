@@ -179,8 +179,10 @@ static void handle_change_patch(struct valeton_app *a, const struct valeton_fram
 {
     if (f->nargs >= 4u) {
         unsigned p = (unsigned)f->args[0] | ((unsigned)f->args[1] << 8);
-        if (p < VALETON_SLOT_COUNT)
+        if (p < VALETON_SLOT_COUNT) {
             a->state.current = (uint16_t)p;
+            if (a->patch) a->patch(a->patch_ctx, p);
+        }
     }
     send_status(a, VALETON_CMD_STATUS, 0x00u);
     send_ack(a);
@@ -208,6 +210,13 @@ void valeton_app_set_block_hook(struct valeton_app *a, valeton_block_fn fn, void
     a->block_ctx = ctx;
 }
 
+void valeton_app_set_patch_hook(struct valeton_app *a, valeton_patch_fn fn, void *ctx)
+{
+    if (a == 0) return;
+    a->patch = fn;
+    a->patch_ctx = ctx;
+}
+
 void valeton_app_init(struct valeton_app *a, valeton_send_fn send, void *ctx)
 {
     if (a == 0)
@@ -221,6 +230,8 @@ void valeton_app_init(struct valeton_app *a, valeton_send_fn send, void *ctx)
     a->effect_ctx = 0;
     a->block = 0;
     a->block_ctx = 0;
+    a->patch = 0;
+    a->patch_ctx = 0;
 }
 
 int valeton_app_handle(struct valeton_app *a, const struct valeton_frame *f)
