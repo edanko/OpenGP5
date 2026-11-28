@@ -27,7 +27,7 @@
     C(CAB_ON,     "Cab On",         "Cabinet",   2, "Off|On", 1,              GP5_P_DSP)                               \
     P(CAB_VOL,    "Cab VOL",     "Cabinet",   0,  100,  80, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(EQ_MODEL,   "EQ",          "EQ",      0,   4,   0, GP5_U_CUSTOM,  GP5_P_DSP | GP5_P_PRESET)                 \
-    P(EQ_ON,      "EQ On",       "EQ",      0,   1,   1, GP5_U_NONE,    GP5_P_DSP)                               \
+    C(EQ_ON,      "EQ On",       "EQ",      2, "Off|On", 1,     GP5_P_DSP)                               \
     P(EQ_B1,      "EQ 1",        "EQ",      0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                 \
     P(EQ_B2,      "EQ 2",        "EQ",      0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                 \
     P(EQ_B3,      "EQ 3",        "EQ",      0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                 \
@@ -62,7 +62,7 @@
     P(RVB_PREDLY, "Pre-Delay",   "Reverb",  0, 200,   0, GP5_U_MS,      GP5_P_DSP | GP5_P_PRESET)                \
     P(RVB_MOD,    "Rev Mod",     "Reverb",  0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(RVB_TRAIL,  "Rev Trail",   "Reverb",  0,   1,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
-    P(NR_ON,      "Noise Gate",  "Noise Gate",   0,   1,   1, GP5_U_NONE,    GP5_P_DSP)                               \
+    C(NR_ON,      "Noise Gate",  "Noise Gate",   2, "Off|On", 1,  GP5_P_DSP)                               \
     P(NR_THRE,    "Gate Thre",   "Noise Gate",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(NR_DECAY,   "Gate Decay",  "Noise Gate",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(PRE_MODEL,  "Pre",   "Pre",    0,    9,   3, GP5_U_CUSTOM,    GP5_P_DSP | GP5_P_PRESET)                \

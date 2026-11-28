@@ -345,7 +345,11 @@ static void chain_block(unsigned stage, unsigned n)
 
 static float live_in_pk, live_out_pk;         /* the live path's peak levels, for the self-test report */
 static unsigned live_blocks;
-static float in_dc_x, in_dc_y;                /* the converter offset blocker's state */
+static float in_dc_x, in_dc_y;
+/* The drive and amp stages must not see sub-bass: distorted low end is what makes a patch
+ * sound muddy and eats headroom. Two one-poles at about 95 Hz, ahead of both. */
+static float in_hp1, in_hp2;
+#define IN_HP_K 0.01345f                  /* 1 - exp(-2*pi*95/44100) */                /* the converter offset blocker's state */
 
 /* The chain times itself: the audio blocks and the blocks that re-derive a slot are counted apart, because
  * the platform's worst-block counter mixes the two. */
@@ -388,6 +392,12 @@ static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
          * a denormal operation traps on this core and costs a hundred cycles, and one drive model whose
          * tone control sits at 500 Hz (so its low-pass state decays slowly) measured 417k cycles a block
          * against 34k for the same code with a wide-open tone. */
+        if (dst_on || amp_on) {                            /* only when something distorts */
+            in_hp1 += IN_HP_K * (dc - in_hp1);
+            dc -= in_hp1;
+            in_hp2 += IN_HP_K * (dc - in_hp2);
+            dc -= in_hp2;
+        }
         blk[i] = dc + ((i & 1u) ? -1.0e-12f : 1.0e-12f);
     }
     {   /* the stages this block actually runs, so a bypassed slot costs nothing and no stage is tested per sample */

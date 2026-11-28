@@ -51,9 +51,12 @@ static const struct cab_desc cab_table[] = {
 
 #define CAB_MODELS ((int)(sizeof cab_table / sizeof cab_table[0]))
 
+/* the four-pole rolloff takes about 5 dB out of a guitar signal; a cabinet is not meant to be a level drop */
+#define CAB_MAKEUP 1.75f
+
 struct cab_state {
     float res_f, res_damp, res_g, res_low, res_band;      /* cone/box resonance   */
-    float roll_k, lp1, lp2;                               /* 12 dB/octave rolloff */
+    float roll_k, lp1, lp2, lp3, lp4;                     /* 24 dB/octave rolloff */
     float pres_f, pres_damp, pres_g, pres_low, pres_band; /* microphone presence  */
     float vol;
 };
@@ -84,9 +87,14 @@ static float cab_sample(struct cab_state *s, float x)
     s->res_low += s->res_f * s->res_band;
     x += s->res_g * s->res_band;
 
-    s->lp1 += s->roll_k * (x - s->lp1);                   /* the top-end rolloff */
+    /* Four poles, not two: a speaker's cone stops following the coil faster than one RC does, and a gentle
+     * slope leaves the top octave audible as fizz under distortion. The makeup puts back the level the
+     * steeper rolloff takes out, so a cabinet is not a 5 dB drop in the chain. */
+    s->lp1 += s->roll_k * (x - s->lp1);
     s->lp2 += s->roll_k * (s->lp1 - s->lp2);
-    x = s->lp2;
+    s->lp3 += s->roll_k * (s->lp2 - s->lp3);
+    s->lp4 += s->roll_k * (s->lp3 - s->lp4);
+    x = s->lp4 * CAB_MAKEUP;
 
     hp = x - s->pres_low - s->pres_damp * s->pres_band;   /* what the microphone hears */
     s->pres_band += s->pres_f * hp;
