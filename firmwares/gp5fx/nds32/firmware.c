@@ -73,7 +73,7 @@ int fw_param_text(unsigned id, int32_t v, char *t)
         t[n++] = (char)('0' + v2 / 10); t[n++] = (char)('0' + v2 % 10); t[n] = 0;
         return 1;
     }
-    if (id != GP5_P_CH_RATE) return 0;                        /* "5.00 Hz" for the chorus rate */
+    if (id != GP5_P_MOD_RATE) return 0;                        /* "5.00 Hz" for the chorus rate */
     if (v >= 1000) t[n++] = (char)('0' + v / 1000);
     t[n++] = (char)('0' + v / 100 % 10); t[n++] = '.';
     t[n++] = (char)('0' + v / 10 % 10); t[n++] = (char)('0' + v % 10);
@@ -128,6 +128,12 @@ int fw_app_effect(unsigned block, uint32_t effect_id)
         gp5_param_set(GP5_P_CAB_MODEL, m);
         gp5_app_patch_effect(2u, effect_id);
         return 1;
+    case 6:
+        m = model_of(mod_fxid, MOD_MODELS, effect_id);
+        if (m < 0) return 0;
+        gp5_param_set(GP5_P_MOD_MODEL, m);
+        gp5_app_patch_effect(4u, effect_id);
+        return 1;
     default:
         return 0;
     }
@@ -140,6 +146,7 @@ int fw_app_block_on(unsigned block, unsigned on)
     case 2: gp5_param_set(GP5_P_DST_ON, on ? 1 : 0); return 1;
     case 3: gp5_param_set(GP5_P_AMP_ON, on ? 1 : 0); return 1;
     case 4: gp5_param_set(GP5_P_CAB_ON, on ? 1 : 0); return 1;
+    case 6: gp5_param_set(GP5_P_MOD_ON, on ? 1 : 0); return 1;
     default: return 0;
     }
 }
@@ -181,11 +188,17 @@ int fw_app_param(unsigned block, unsigned param, float value)
     case 4:                                                   /* CAB: the cabinet's volume */
         if (param == 0u) { gp5_param_set(GP5_P_CAB_VOL, scaled(value, 0, 100)); return 1; }
         return 0;
-    case 6:                                                   /* MOD: chorus rate (Hz), depth, mix */
-        if (param == 0u) { gp5_param_set(GP5_P_CH_RATE, scaled(value * 100.0f, 10, 800)); return 1; }
-        if (param == 1u) { gp5_param_set(GP5_P_CH_DEPTH, scaled(value, 0, 100)); return 1; }
-        if (param == 7u) { gp5_param_set(GP5_P_CH_MIX, scaled(value, 0, 100)); return 1; }
-        return 0;
+    case 6: {                                                 /* MOD: the modulation slot, per model */
+        int model = (int)gp5_param(GP5_P_MOD_MODEL);
+        int id;
+        if (model < 0 || model >= MOD_MODELS || param >= 8u) return 0;
+        id = mod_app_map[model][param];
+        if (id < 0) return 0;
+        /* the Rate knob travels in Hz on the wire (0.10..10.00); the firmware keeps it as Hz x 100 */
+        if (id == GP5_P_MOD_RATE) gp5_param_set((unsigned)id, scaled(value * 100.0f, 10, 1000));
+        else gp5_param_set((unsigned)id, scaled(value, 0, 100));
+        return 1;
+    }
     case 7:                                                   /* DLY: time (ms), feedback, mix */
         if (param == 0u) { gp5_param_set(GP5_P_DLY_TIME, scaled(value, 20, 1000)); return 1; }
         if (param == 1u) { gp5_param_set(GP5_P_DLY_FB, scaled(value, 0, 95)); return 1; }

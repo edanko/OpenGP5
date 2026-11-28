@@ -12,6 +12,7 @@
 #include "drive.h"
 #include "amp.h"
 #include "cab.h"
+#include "mod.h"
 
 #define SR            ((float)GP5_SAMPLE_RATE)
 #define AMP_CLIP      0.9999f                  /* the chain works in -1 .. 1 and clips at the end */
@@ -83,32 +84,22 @@ static void cab_setup(void)
 
 /* ------------------------------------------------------------------------------------ chorus */
 
-#define CH_BUF 2048                             /* 46 ms at 44.1 kHz: enough for 20 ms of sweep */
-#define CH_BASE_MS 12.0f
-#define CH_SWEEP_MS 7.0f
+static struct mod_state mod;
+static unsigned mod_on = 1;
+static int mod_model = 0;
+static unsigned mod_retune;
 
-static int16_t ch_buf[CH_BUF] GP5_LARGE;
-static unsigned ch_pos;
-static float ch_phase, ch_inc, ch_depth = 0.0f, ch_mix_now;
-
-static float chorus_process(float x)
+/* the modulation slot's filters and timing are set from the knobs when one changes */
+static void mod_setup(void)
 {
-    float d = CH_BASE_MS * 0.001f * SR
-            + ch_depth * (0.5f + 0.5f * sinf(2.0f * GP5_PI * ch_phase)) * CH_SWEEP_MS * 0.001f * SR;
-    float r = (float)ch_pos - d;
-    float wet;
-    ch_phase += ch_inc;
-    if (ch_phase >= 1.0f) ch_phase -= 1.0f;
-    while (r < 0.0f) r += CH_BUF;
-    {
-        unsigned i = (unsigned)r, j = i + 1u < CH_BUF ? i + 1u : 0u;
-        float frac = r - (float)i;
-        wet = (float)ch_buf[i] + frac * ((float)ch_buf[j] - (float)ch_buf[i]);
-        wet *= 1.0f / 32768.0f;
-    }
-    ch_buf[ch_pos] = (int16_t)(clampi(x, -1.0f, 1.0f) * 32767.0f);
-    if (++ch_pos >= CH_BUF) ch_pos = 0;
-    return wet;
+    int m = (int)gp5_param(GP5_P_MOD_MODEL);
+    if (m < 0) m = 0;
+    if (m >= MOD_MODELS) m = MOD_MODELS - 1;
+    mod_model = m;
+    mod_configure(&mod, mod_model, (float)gp5_param(GP5_P_MOD_DEPTH), (float)gp5_param(GP5_P_MOD_RATE),
+                  (float)gp5_param(GP5_P_MOD_TONE), (float)gp5_param(GP5_P_MOD_PDELAY),
+                  (float)gp5_param(GP5_P_MOD_FBACK), (float)gp5_param(GP5_P_MOD_VOL),
+                  (float)gp5_param(GP5_P_MOD_BIAS));
 }
 
 /* ------------------------------------------------------------------------------------ delay */
@@ -179,7 +170,7 @@ static float reverb_process(float x)
 
 /* ------------------------------------------------------------------------------------ settings */
 
-static float ch_mix_target, ch_mix_step, dl_mix_now, dl_mix_target, dl_mix_step;
+static float dl_mix_now, dl_mix_target, dl_mix_step;
 static float rv_mix_now, rv_mix_target, rv_mix_step;
 static float dl_len_step, dl_fb_step;
 
@@ -188,10 +179,6 @@ static void set_rates(void)
     float sms = SLEW_MS * 0.001f * SR;                         /* samples in the glide */
 
 
-    ch_inc = (float)gp5_param(GP5_P_CH_RATE) * 0.01f / SR;
-    ch_depth = (float)gp5_param(GP5_P_CH_DEPTH) * 0.01f;
-    ch_mix_target = (float)gp5_param(GP5_P_CH_MIX) * 0.01f;
-    ch_mix_step = ch_mix_target > ch_mix_now ? (ch_mix_target - ch_mix_now) / sms : 0.0f;
 
     dl_len_target = (float)gp5_param(GP5_P_DLY_TIME) * 0.001f * SR;
     dl_fb_target = (float)gp5_param(GP5_P_DLY_FB) * 0.0095f;
@@ -218,7 +205,7 @@ static void set_rates(void)
 static void chain_reset(void)                                   /* clear every filter state and buffer */
 {
     unsigned i;
-    for (i = 0; i < CH_BUF; i++) ch_buf[i] = 0;
+    mod = (struct mod_state){ 0 };
     for (i = 0; i < DL_BUF; i++) dl_buf[i] = 0;
     for (i = 0; i < RV_C1; i++) rv_c1[i] = 0;
     for (i = 0; i < RV_C2; i++) rv_c2[i] = 0;
@@ -230,8 +217,7 @@ static void chain_reset(void)                                   /* clear every f
     amp = (struct amp_state){ 0 };
     cab = (struct cab_state){ 0 };
     rv_store1 = rv_store2 = rv_store3 = rv_store4 = 0.0f;
-    ch_pos = dl_pos = rv_p1 = rv_p2 = rv_p3 = rv_p4 = rv_pa = rv_pb = 0;
-    ch_phase = 0.0f;
+    dl_pos = rv_p1 = rv_p2 = rv_p3 = rv_p4 = rv_pa = rv_pb = 0;
 }
 
 static void fw_init(void)
@@ -242,11 +228,12 @@ static void fw_init(void)
     drive_setup();
     amp_setup();
     cab_setup();
+    mod_setup();
     set_rates();
-    dst_retune = amp_retune = cab_retune = 0;
+    dst_retune = amp_retune = cab_retune = mod_retune = 0;
 
     dl_len_now = dl_len_target; dl_fb_now = dl_fb_target;
-    dl_mix_now = dl_mix_target; rv_mix_now = rv_mix_target; ch_mix_now = ch_mix_target;
+    dl_mix_now = dl_mix_target; rv_mix_now = rv_mix_target;
 }
 
 static void fw_param(uint32_t id, int32_t value)
@@ -260,6 +247,10 @@ static void fw_param(uint32_t id, int32_t value)
     else if (id == GP5_P_DST_MODEL || id == GP5_P_DST_TONE) dst_retune = 1;
     if (id == GP5_P_CAB_ON) cab_on = (unsigned)gp5_param(GP5_P_CAB_ON);
     else if (id == GP5_P_CAB_MODEL || id == GP5_P_CAB_VOL) cab_retune = 1;
+    if (id == GP5_P_MOD_ON) mod_on = (unsigned)gp5_param(GP5_P_MOD_ON);
+    else if (id == GP5_P_MOD_MODEL || id == GP5_P_MOD_DEPTH || id == GP5_P_MOD_RATE ||
+             id == GP5_P_MOD_TONE || id == GP5_P_MOD_PDELAY || id == GP5_P_MOD_FBACK ||
+             id == GP5_P_MOD_VOL || id == GP5_P_MOD_BIAS) mod_retune = 1;
 }
 
 /* one sample through the whole chain (fw_process and the self-test below share it) */
@@ -276,9 +267,7 @@ static float chain_sample(float x)
         x = amp_sample(&amp, amp_model, x, pv[GP5_P_AMP_GAIN], pv[GP5_P_AMP_VOL]);
     if (cab_on) x = cab_sample(&cab, x);
 
-    ch_mix_now = slew(ch_mix_now, ch_mix_target, ch_mix_step);
-    wet = chorus_process(x);
-    x += wet * ch_mix_now;
+    if (mod_on) x = mod_sample(&mod, mod_model, x);
 
     dl_len_now = slew(dl_len_now, dl_len_target, dl_len_step);
     dl_fb_now = slew(dl_fb_now, dl_fb_target, dl_fb_step);
@@ -306,6 +295,7 @@ static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
     if (dst_retune) { drive_setup(); dst_retune = 0; }            /* off the sample clock, once per change */
     if (amp_retune) { amp_setup(); amp_retune = 0; }
     if (cab_retune) { cab_setup(); cab_retune = 0; }
+    if (mod_retune) { mod_setup(); mod_retune = 0; }
     for (i = 0; i < GP5_BLOCK; i++) {
         float x = (float)in[i] / GP5_FULL_SCALE;
         float y = chain_sample(x);

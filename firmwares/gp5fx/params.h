@@ -26,9 +26,15 @@
     P(CAB_MODEL,  "Cab Model",   "Cab",   0,   19,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
     C(CAB_ON,     "Cabinet",     "Cab",   2, "Off|On", 1,              GP5_P_DSP)                               \
     P(CAB_VOL,    "Cab VOL",     "Cab",   0,  100,  80, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
-    P(CH_RATE,    "Rate",        "Chorus", 10, 800,  50, GP5_U_CUSTOM,  GP5_P_DSP | GP5_P_PRESET)               \
-    P(CH_DEPTH,   "Depth",       "Chorus",  0, 100,  40, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)               \
-    P(CH_MIX,     "Chorus Mix",  "Chorus",  0, 100,   0, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)               \
+    P(MOD_MODEL,  "Mod Model",   "Mod",    0,  10,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
+    C(MOD_ON,     "Mod",         "Mod",    2, "Off|On", 1,             GP5_P_DSP)                               \
+    P(MOD_DEPTH,  "Depth",       "Mod",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(MOD_RATE,   "Rate",        "Mod",   10, 1000, 50, GP5_U_CUSTOM,  GP5_P_DSP | GP5_P_PRESET)                \
+    P(MOD_TONE,   "Mod Tone",    "Mod",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(MOD_PDELAY, "P.Delay",     "Mod",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(MOD_FBACK,  "F.Back",      "Mod",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(MOD_VOL,    "Mod VOL",     "Mod",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(MOD_BIAS,   "Bias",        "Mod",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(DLY_TIME,   "Time",        "Delay",  20, 1000, 400, GP5_U_MS,     GP5_P_DSP | GP5_P_PRESET)               \
     P(DLY_FB,     "Feedback",    "Delay",   0,  95,  30, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)               \
     P(DLY_MIX,    "Delay Mix",   "Delay",   0, 100,   0, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)               \

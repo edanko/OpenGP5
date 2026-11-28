@@ -54,8 +54,24 @@ static const int8_t amp_app_map[32][8] = {
     /* Acoustic Preamp 2 */ {              GP5_P_AMP_VOL,           GP5_P_AMP_TREBLE,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1 },
 };
 
+/* block 6: MOD, 11 models */
+static const int8_t mod_app_map[11][8] = {
+    /* Aozora Chorus    */ {            GP5_P_MOD_DEPTH,             GP5_P_MOD_RATE,             GP5_P_MOD_TONE,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Choruium B       */ {            GP5_P_MOD_DEPTH,             GP5_P_MOD_RATE,              GP5_P_MOD_VOL,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Jetter           */ {            GP5_P_MOD_DEPTH,             GP5_P_MOD_RATE,           GP5_P_MOD_PDELAY,            GP5_P_MOD_FBACK,                         -1,                         -1,                         -1,                         -1 },
+    /* Jetter N         */ {            GP5_P_MOD_DEPTH,             GP5_P_MOD_RATE,           GP5_P_MOD_PDELAY,            GP5_P_MOD_FBACK,                         -1,                         -1,                         -1,                         -1 },
+    /* Phaser 90        */ {             GP5_P_MOD_RATE,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Minivibe         */ {            GP5_P_MOD_DEPTH,             GP5_P_MOD_RATE,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Pulser           */ {            GP5_P_MOD_DEPTH,             GP5_P_MOD_RATE,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Shiver           */ {            GP5_P_MOD_DEPTH,             GP5_P_MOD_RATE,              GP5_P_MOD_VOL,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Helicopter       */ {            GP5_P_MOD_DEPTH,             GP5_P_MOD_RATE,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Sine Trem        */ {            GP5_P_MOD_DEPTH,             GP5_P_MOD_RATE,              GP5_P_MOD_VOL,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Bias Trem        */ {            GP5_P_MOD_DEPTH,             GP5_P_MOD_RATE,              GP5_P_MOD_VOL,             GP5_P_MOD_BIAS,                         -1,                         -1,                         -1,                         -1 },
+};
+
 #define DST_MODELS 10
 #define AMP_MODELS 32
+#define MOD_MODELS 11
 
 static const uint32_t dst_fxid[10] = {
     0x03000000u, 0x03000002u, 0x03000006u, 0x0300002Au, 0x03000029u, 0x03000030u, 0x0300002Bu, 0x03000022u, 0x03000024u, 0x03000040u
@@ -71,6 +87,10 @@ static const uint32_t cab_fxid[40] = {
 
 #define CAB_FXIDS 40
 #define CAB_MODELS 20
+
+static const uint32_t mod_fxid[11] = {
+    0x04000000u, 0x04000008u, 0x04000011u, 0x04000013u, 0x04000019u, 0x0400001Fu, 0x04000015u, 0x04000017u, 0x04000021u, 0x04000026u, 0x04000028u
+};
 
 
 #endif /* GP5FX_EFFECT_MAPS_H */
