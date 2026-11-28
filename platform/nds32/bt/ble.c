@@ -290,8 +290,14 @@ static void adv_setup(void)             /* ADV_IND (connectable) with an empty s
     for (i = 0; i < scan_len; i++) EM8(TXBUF(TXD_SCAN) + i) = scan_data[i];
     EM16(TXD(TXD_SCAN) + 2) = (uint16_t)(4u | 1u << 6 | (6u + scan_len) << 8);   /* SCAN_RSP */
     EM16(TXD(TXD_SCAN) + 4) = (uint16_t)TXBUF(TXD_SCAN);
-    EM16(TXD(TXD_ADV)) = (uint16_t)TXD(TXD_SCAN);               /* advertising, then the scan response, in a loop */
-    EM16(TXD(TXD_SCAN)) = (uint16_t)TXD(TXD_ADV);
+    /* The advertisement is the whole chain: the core turns a received scan request into the scan response
+     * itself, the way the vendor's stack does. Listing the response after the advertisement as well made the
+     * core transmit it unconditionally, which put the receive window more than a millisecond after the central
+     * sent its connect request (that goes out one T_IFS after the advertisement). With this chain the pedal
+     * received its first correctly-sized connect-request headers - length 36 with the initiator's address in
+     * full - though the link data that follows still does not land. */
+    EM16(TXD(TXD_ADV)) = 0u;
+    EM16(TXD(TXD_SCAN)) = 0u;
 }
 
 static uint32_t adv_next;
