@@ -58,6 +58,8 @@ def main():
         ["bash", "-c", "out=$(bash platform/build_firmware.sh gp5fx 2>&1); echo \"$out\" | grep -ciE 'warning|error'; "
                        "test \"$(echo \\\"$out\\\" | grep -ciE 'warning|error')\" = 0 && echo \"$out\" | grep -q 'one image'"])
     run("image is a valid container", ["build/venv/bin/python", "tools/gp5tool.py", "check", str(BUILD)])
+    run("the firmware runs in the simulator",
+        ["build/venv/bin/python", "tools/simulate.py", "gp5fx", "--tone", "--seconds", "1"])
 
     if a.no_hardware:
         return summary()
