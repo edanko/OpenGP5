@@ -91,3 +91,11 @@ the build and test process that runs on each push. Check speed and control feel 
 `platform/host/sim_dsp.c` builds the DSP half as a library, and `platform/host/sim.c` is the control half's main
 program with the platform's calls. They are kept apart because each half has its own `fw_init`, `sinf` and so on.
 `tools/test_simulate.py` checks the simulator itself.
+
+## The link a firmware may use for its own commands
+
+A firmware that sends commands to the DSP itself (the user-IR loader does) calls `dsp_link_send` or
+`dsp_link_raw`. The host build provides both in `platform/host/sim.c`: on the pedal they go over the serial link
+to the DSP processor, and in the simulator both processors run in one process, so a command goes straight into
+the simulated DSP's command handler. Raw frames are passed through unchanged, which keeps the length field
+after the command that the DSP's handler reads.

@@ -214,6 +214,29 @@ static void send_setting(uint32_t id, uint32_t v)
     dsp_command(p, sizeof p);
 }
 
+/* ---- the link a firmware may use for its own commands ----
+ * On the pedal this is the serial link to the DSP processor. Here both processors run in one process, so a
+ * link command goes straight into the simulated DSP's command handler, and raw frames (which carry a length
+ * field after the command, unlike dsp_link_send's arguments) are passed through as they are. */
+int dsp_link_send(uint16_t cmd, const uint8_t *args, unsigned nargs)
+{
+    uint8_t p[6 + 64];
+    if (nargs > 64) return 0;
+    p[0] = (uint8_t)cmd; p[1] = (uint8_t)(cmd >> 8);
+    p[2] = (uint8_t)(nargs + 4); p[3] = 0;
+    for (unsigned i = 0; i < nargs; i++) p[4 + i] = args[i];
+    return dsp_command ? (dsp_command(p, 4 + nargs) ? 1 : 0) : 0;
+}
+
+unsigned dsp_link_raw(const uint8_t *payload, unsigned n, uint8_t *reply, unsigned max, unsigned wait_ms,
+                      uint8_t *status)
+{
+    (void)reply; (void)max; (void)wait_ms;
+    if (status) *status = 1;
+    if (!dsp_command || n > 400) return 0;
+    return dsp_command(payload, n) ? 1 : 0;
+}
+
 /* one exchange of the audio link: the DSP's words to the control half's on_block(), its words into the delay line */
 static void exchange(unsigned words, uint32_t block, int32_t *ctl_in, int32_t *ctl_out, int32_t (*delay)[512])
 {
