@@ -66,7 +66,7 @@
     P(NR_THRE,    "Gate Thre",   "Noise Gate",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(NR_DECAY,   "Gate Decay",  "Noise Gate",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(PRE_MODEL,  "Pre",   "Pre",    0,    9,   3, GP5_U_CUSTOM,    GP5_P_DSP | GP5_P_PRESET)                \
-    P(PRE_ON,     "Pre On",         "Pre",   0,   1,   1, GP5_U_NONE,    GP5_P_DSP)                               \
+    C(PRE_ON,   "Pre On",  "Pre",   2, "Off|On", 1,              GP5_P_DSP)                               \
     P(PRE_GAIN,   "Pre Gain",    "Pre",   0, 100,  20, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(PRE_VOL,    "Pre VOL",     "Pre",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(PRE_SUSTAIN,"Sustain",     "Pre",   0, 100,  20, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
@@ -92,7 +92,7 @@
     P(PRE_LVOL,   "Low VOL",     "Pre",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(PRE_DRY,    "Pitch Dry",   "Pre",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(NS_MODEL,   "Tone Catch",  "Tone Catch",    0,  79,   0, GP5_U_CUSTOM,  GP5_P_DSP | GP5_P_PRESET)                 \
-    P(NS_ON,      "Tone On",     "Tone Catch",    0,   1,   0, GP5_U_NONE,    GP5_P_DSP)                               \
+    C(NS_ON,   "Tone On",  "Tone Catch",   2, "Off|On", 1,              GP5_P_DSP)                               \
     P(NS_GAIN,    "TC Gain",     "Tone Catch",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                 \
     P(NS_VOL,     "TC VOL",      "Tone Catch",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                 \
     P(NS_BASS,    "TC Bass",     "Tone Catch",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                 \

@@ -13,6 +13,10 @@
 
 #include "util.h"
 
+/* How far past the left tap the right channel reads: about 11 ms, enough to be heard as width and not
+ * as a second echo. */
+#define DLY_SPREAD ((float)GP5_SAMPLE_RATE * 0.011f)
+
 enum dly_family {
     DLY_CLEAN = 0,           /* digital: the repeat is the input, delayed            */
     DLY_ANALOG,              /* darkens with each pass                              */
@@ -94,10 +98,21 @@ static float dly_tap(const int16_t *buf, unsigned pos, float delay)
          * (1.0f / 32768.0f);
 }
 
-static float dly_sample(struct dly_state *s, int model, float x, int16_t *buf, unsigned *pos)
+/* The same bounded cubic soft clip the amp and drive use: this replaced x*(27+x^2)/(27+9x^2), which is
+ * only a tanh approximation below |x| about 3 and grows without bound past it. */
+static float dly_soft(float x)
+{
+    if (x > 1.0f) x = 1.0f;
+    else if (x < -1.0f) x = -1.0f;
+    return x * (1.0f - x * x * (1.0f / 3.0f)) * 1.5f;
+}
+
+static void dly_sample(struct dly_state *s, int model, float inl, float inr, int16_t *buf, unsigned *pos,
+                      float *ol, float *or)
 {
     const struct dly_desc *d = &dly_table[model];
-    float delay = s->time_smp, wet, fb;
+    float delay = s->time_smp, wet, wet_r, fb;
+    float x = 0.5f * (inl + inr);                    /* one line, both channels feed it */
     float lfo = 0.0f;
 
     if (d->family == DLY_SWEEP || d->family == DLY_TAPE) {
@@ -117,6 +132,14 @@ static float dly_sample(struct dly_state *s, int model, float x, int16_t *buf, u
     } else {
         wet = dly_tap(buf, *pos, delay);
     }
+    /* The right channel reads a second tap: the ping-pong's other side, or a small spread past the left
+     * one. Two different tap points out of the same delay line is what makes a delay wide without
+     * processing the signal twice. */
+    {
+        float rd = d->family == DLY_PINGPONG ? clampi(delay * 1.5f, 32.0f, (float)DLY_LINE - 4.0f)
+                                             : clampi(delay + DLY_SPREAD, 32.0f, (float)DLY_LINE - 4.0f);
+        wet_r = dly_tap(buf, *pos, rd);
+    }
 
     s->tone_lp += s->tone_k * (wet - s->tone_lp);
     switch (d->family) {
@@ -126,8 +149,8 @@ static float dly_sample(struct dly_state *s, int model, float x, int16_t *buf, u
         wet = s->tone_lp;
         break;
     case DLY_TUBE: {                                     /* the feedback path's own saturation */
-        float x2 = wet * wet;
-        wet = wet * (27.0f + x2) / (27.0f + 9.0f * x2);
+        wet = dly_soft(wet);
+        wet_r = dly_soft(wet_r);
         break;
     }
     case DLY_RING:
@@ -143,7 +166,8 @@ static float dly_sample(struct dly_state *s, int model, float x, int16_t *buf, u
     buf[*pos] = (int16_t)(clampi(x + fb, -1.0f, 1.0f) * 32767.0f);
     *pos = (*pos + 1u) & (DLY_LINE - 1u);
 
-    return x * (1.0f - s->mix) + wet * s->mix;
+    *ol = inl * (1.0f - s->mix) + wet * s->mix;      /* each channel keeps its own dry signal */
+    *or = inr * (1.0f - s->mix) + wet_r * s->mix;
 }
 
 #endif /* GP5FX_DLY_H */

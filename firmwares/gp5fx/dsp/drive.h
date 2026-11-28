@@ -73,9 +73,14 @@ static float drive_shape(float x, int shape)
         return clampi(y * a * a * (3.0f - 2.0f * a), -1.0f, 1.0f);   /* a fuzz stage saturates flat */
     }
     if (shape == 1) return clampi(x, -1.0f, 1.0f);
-    {
-        float x2 = x * x;
-        return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+    {   /* bounded cubic soft clip: unity slope at zero, flat past +-1, +-1 out.
+         * This replaced the same tanh approximation the amp had, x*(27+x^2)/(27+9x^2), which stops being
+         * tanh above |x| about 3 and grows without bound again - 7x full scale at this function's 64
+         * clamp - so a drive pedal driven hard came out as a truncated square wave instead of a clipped
+         * signal. */
+        if (x > 1.0f) x = 1.0f;
+        else if (x < -1.0f) x = -1.0f;
+        return x * (1.0f - x * x * (1.0f / 3.0f)) * 1.5f;
     }
 }
 

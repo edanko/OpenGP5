@@ -318,6 +318,8 @@ static void fw_param(uint32_t id, int32_t value)
  * what the same work costs stage by stage (measured: 0.9 M cycles a block interleaved against 0.35 M this
  * way, on the same settings). */
 static float blk[GP5_BLOCK];                  /* one block, processed a stage at a time */
+static float blk_r[GP5_BLOCK];                /* the right channel: the delay and reverb fill it */
+static int chain_stereo;                      /* 1 when something in the chain wrote blk_r */
 
 /* One stage over the whole block. The switch is here, outside the sample loop: dispatching per sample cost
  * more than the small stages do (an EQ with every band at 0 dB still measured 24k cycles a block, most of it
@@ -337,8 +339,13 @@ static void chain_block(unsigned stage, unsigned n)
     case 4: if (cab_on) for (i = 0; i < n; i++) blk[i] = cab_sample(&cab, blk[i]); break;
     case 5: if (eq_on) for (i = 0; i < n; i++) blk[i] = eq_sample(&eq, blk[i]); break;
     case 6: if (mod_on) for (i = 0; i < n; i++) blk[i] = mod_sample(&mod, mod_model, blk[i]); break;
-    case 7: if (dly_on) for (i = 0; i < n; i++) blk[i] = dly_sample(&dly, dly_model, blk[i], dl_buf, &dl_pos); break;
-    case 8: if (rvb_on) for (i = 0; i < n; i++) blk[i] = rev_sample(&rv, rvb_model, blk[i], &rv_lines); break;
+    /* These two are the ones that make a stereo image, so they write both channels. */
+    case 7: if (dly_on) for (i = 0; i < n; i++) dly_sample(&dly, dly_model, blk[i], blk_r[i], dl_buf, &dl_pos, &blk[i], &blk_r[i]);
+            if (dly_on) chain_stereo = 1;
+            break;
+    case 8: if (rvb_on) for (i = 0; i < n; i++) rev_sample(&rv, rvb_model, blk[i], blk_r[i], &rv_lines, &blk[i], &blk_r[i]);
+            if (rvb_on) chain_stereo = 1;
+            break;
     default: if (ns_on) for (i = 0; i < n; i++) blk[i] = ns_sample(&ns, blk[i]); break;
     }
 }
@@ -402,6 +409,8 @@ static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
     }
     {   /* the stages this block actually runs, so a bypassed slot costs nothing and no stage is tested per sample */
         unsigned act[10], n = 0, k;
+        chain_stereo = 0;
+        for (k = 0; k < GP5_BLOCK; k++) blk_r[k] = blk[k];   /* until something makes it different */
         if (nr_on) act[n++] = 0u;
         if (pre_on) act[n++] = 1u;
         if (dst_on) act[n++] = 2u;
@@ -422,7 +431,12 @@ static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
         a = fabsf(y);
         live_out_pk = a > live_out_pk ? a : live_out_pk * 0.9995f;
         out_left[i] = (int32_t)(y * AMP_SCALE);
-        out_right[i] = (int32_t)(y * AMP_SCALE);
+        /* Only a block that actually produced a second channel makes the output stereo; everything else
+         * stays dual mono, as it was. */
+        {
+            float r = chain_stereo ? clampi(blk_r[i], -AMP_CLIP, AMP_CLIP) : y;
+            out_right[i] = (int32_t)(r * AMP_SCALE);
+        }
     }
     live_blocks++;
     {

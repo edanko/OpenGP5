@@ -128,10 +128,13 @@ static void rv_write(int16_t *buf, unsigned n, unsigned p, float v)
     (void)n;
 }
 
-static float rev_sample(struct rev_state *s, int model, float x, const struct rev_lines *l)
+static void rev_sample(struct rev_state *s, int model, float inl, float inr, const struct rev_lines *l,
+                       float *ol, float *or)
 {
     (void)model;
-    float pre, w = 0.0f, lfo, ap_in, fr;
+    float pre, lfo, ap_in, fr;
+    float x = 0.5f * (inl + inr);
+    float cout[4];
     unsigned i;
 
     /* pre-delay: write now, read the model's gap back (a whole number of samples) */
@@ -171,18 +174,35 @@ static float rev_sample(struct rev_state *s, int model, float x, const struct re
         s->store[i] = out * (1.0f - s->damp_k) + s->store[i] * s->damp_k;
         rv_write(l->comb[i], RV_COMB_MAX, s->p_c[i], pre + s->store[i] * s->fb);
         s->p_c[i] = s->p_c[i] + 1u >= RV_COMB_MAX ? 0u : s->p_c[i] + 1u;   /* not a division */
-        w += out;
+        cout[i] = out;
     }
 
-    ap_in = w * 0.25f;                                    /* two all-passes smear it */
-    for (i = 0; i < 2u; i++) {
-        float out = rv_read_i(l->ap[i], RV_AP_MAX, s->p_a[i], s->n_a[i]);
-        rv_write(l->ap[i], RV_AP_MAX, s->p_a[i], ap_in + out * 0.5f);
-        s->p_a[i] = s->p_a[i] + 1u >= RV_AP_MAX ? 0u : s->p_a[i] + 1u;
-        ap_in = out - 0.5f * ap_in;
+    /* The four combs are split into two pairs and each pair gets one all-pass: left from combs 0 and 1,
+     * right from combs 2 and 3. The combs have different prime lengths, so the two pairs are
+     * decorrelated - genuine width out of the network that was already there, for one all-pass read
+     * instead of two in series. A mono reverb is one blob in the middle of the image; this is why. */
+    {
+        float wl = 0.5f * (cout[0] + cout[1]);
+        float wr = 0.5f * (cout[2] + cout[3]);
+        float a0 = rv_read_i(l->ap[0], RV_AP_MAX, s->p_a[0], s->n_a[0]);
+        float a1 = rv_read_i(l->ap[1], RV_AP_MAX, s->p_a[1], s->n_a[1]);
+        rv_write(l->ap[0], RV_AP_MAX, s->p_a[0], wl + a0 * 0.5f);
+        rv_write(l->ap[1], RV_AP_MAX, s->p_a[1], wr + a1 * 0.5f);
+        s->p_a[0] = s->p_a[0] + 1u >= RV_AP_MAX ? 0u : s->p_a[0] + 1u;
+        s->p_a[1] = s->p_a[1] + 1u >= RV_AP_MAX ? 0u : s->p_a[1] + 1u;
+        /* Fully independent left and right is too wide: it sounds impressive alone and collapses to a
+         * phasey ghost in mono. Keeping a quarter of the other side in each channel gives the width
+         * without the mono penalty. */
+        {
+            float gl = (a0 - 0.5f * wl) * s->wet_trim * 2.0f;
+            float gr = (a1 - 0.5f * wr) * s->wet_trim * 2.0f;
+            float wl2 = 0.75f * gl + 0.25f * gr;
+            float wr2 = 0.75f * gr + 0.25f * gl;
+            *ol = inl * (1.0f - s->mix) + wl2 * s->mix;
+            *or = inr * (1.0f - s->mix) + wr2 * s->mix;
+        }
     }
-
-    return x * (1.0f - s->mix) + ap_in * s->mix * s->wet_trim * 2.0f;
+    (void)ap_in;
 }
 
 #endif /* GP5FX_REV_H */

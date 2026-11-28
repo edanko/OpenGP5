@@ -42,6 +42,19 @@ The same commands work over USB (`tools/gp5_link.py`, Launchpad).
 
 Turning the pedal's own knob shows up on the phone a moment later, and the remote's changes are heard at once.
 
+## Amp models and gain
+
+Each amp model runs as one, two or three preamp stages, each of which clips and hands a bounded signal to
+the next - which is where a high-gain model's sustain comes from. The Gain knob sweeps the model's whole
+range on the squared taper a real pot has, from a clean Fender's 12x to a 5150's 300x.
+
+## Stereo
+
+The delay and the reverb are the two blocks that make a stereo image. The delay reads a second tap 11 ms past
+the left one (the ping-pong models use their other tap); the reverb splits its four combs into two pairs, one
+per channel, and keeps a quarter of the other side in each so it stays coherent when summed to mono.
+Everything else in the chain is mono, as it was.
+
 ## Presets
 
 Sixteen slots, which is what the platform's store declares; about ten of them can be filled before the 4 KB
