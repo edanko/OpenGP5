@@ -915,6 +915,17 @@ static void midi_tx_pump(void)           /* in the BLE interrupt, or with interr
         if (max > NOTIFY_MAX) max = NOTIFY_MAX;
         if (TXQ - txq_n < 12u) return;                  /* room for one notification (at most 11 packets) */
         if (midi_txb_n < max) max = midi_txb_n;
+        /* Keep a SysEx inside one notification. The frame envelope opens with F0 and closes with F7, and
+         * the Valeton app decodes each notification on its own: a piece that starts in the middle of a
+         * frame - which is what a plain byte-count split produced - is a frame with no opener, and the app
+         * ignores it. So when the queue starts a frame, this notification ends at that frame's F7 if the
+         * frame fits. A frame longer than one notification is still split, in order. */
+        if (midi_txb[midi_txb_head] == 0xF0u) {
+            unsigned k, end = 0;
+            for (k = 1; k < max && k < midi_txb_n; k++)
+                if (midi_txb[(midi_txb_head + k) % MIDI_TXB] == 0xF7u) { end = k + 1u; break; }
+            if (end) max = end;
+        }
         r[0] = 0x1B; r[1] = H_MIDI_VAL; r[2] = 0;
         r[3] = (uint8_t)(0x80u | ((ms >> 7) & 0x3Fu));
         r[4] = (uint8_t)(0x80u | (ms & 0x7Fu));
