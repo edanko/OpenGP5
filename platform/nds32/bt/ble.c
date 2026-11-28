@@ -277,7 +277,7 @@ static void adv_setup(void)             /* ADV_IND (connectable) with an empty s
      * window here the request has to arrive by luck, which is exactly what a central retrying every advertising
      * event reports as "connected, then abort" / GATT 133. 500 us covers T_IFS (150) plus the central's own
      * timing error with room to spare, and is far inside the 1.25 ms minimum event spacing. */
-    EM16(CS_ADV + C_RXWIN) = 500u;
+    EM16(CS_ADV + C_RXWIN) = 0u;                  /* the vendor sets no window for advertising: the core listens after its own TX */
     EM16(CS_ADV + C_TXDESC) = (uint16_t)TXD(TXD_ADV);
     EM16(CS_ADV + C_MAXEVT) = 8;
     EM16(CS_ADV + C_RXMAXB) = 0; EM16(CS_ADV + C_RXMAXT) = 0;
@@ -1139,6 +1139,16 @@ static void rx_service(void)            /* every received packet since the last 
         if (ble.state == BLE_CONNECTED) { cn.got_rx = 1; cn.ever_rx = 1; }
         tr(0x30, (uint32_t)ph << 8 | (stat & 0xFFu));
         if (ble.state == BLE_ADVERTISING) {
+#ifdef GP5_BT_TRACE
+            {   /* debug builds: every packet that arrives while advertising, with its header */
+                static unsigned seen, scans;
+                if (len == 12u) { if (++scans <= 2u) gp5_log("bluetooth: adv scan req (%u so far)", scans); }
+                else if (len != 0u && seen < 12u) {
+                    seen++;
+                    gp5_log("bluetooth: adv rx hdr %04X len %u stat %04X", (unsigned)ph, (unsigned)len, (unsigned)stat);
+                }
+            }
+#endif
             if ((ph & 0xFu) == 5u && len >= 34u) {
                 ble.conn_req++; tr(0x31, 0);
 #ifdef GP5_BT_TRACE
