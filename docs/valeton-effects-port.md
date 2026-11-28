@@ -171,6 +171,15 @@ The result on the same heavy preset: **263k of the 278k budget**, 661 blocks a s
 budget a heavier model choice (an oversampled drive at model 3 measured 287k on its own) can still push a
 block over, so trimming the reverb and the modulation further is the next piece of work.
 
+**The twenty user-IR cabinets: the install path now exists.** The platform's file area could only be read from
+the firmware's side; it can now be written too (`gp5_file_write`, three link commands, `tools/file_upload.py`),
+verified on the pedal by writing 300 bytes and reading them back identical. That was the missing half: a
+cabinet impulse response can now be put on the pedal without Launchpad. What remains is joining it to the
+cabinet slot - read the file when the app selects a user-IR id, hand the taps to the DSP, convolve - and
+working around a channel quirk found while measuring it: a firmware command's *reply* is lost intermittently
+(3 of 8 for a 15-byte frame, 1 of 8 for 27 bytes), most likely the reply colliding with the audio link's own
+frames, so the loader needs to retry.
+
 **The twenty user-IR cabinets: a plan, not a feature.** These slots hold a short impulse response the player
 supplies, so the cabinet has to convolve rather than shape with a fixed network. That was written and measured
 this round, and then taken out again, because nothing in this build can install an impulse response:
@@ -179,11 +188,10 @@ this round, and then taken out again, because nothing in this build can install 
   the read is a plain run of samples and never wraps) gives the response it should - a two-tap difference
   kernel measured **+32 dB from 100 Hz to 4 kHz** offline, exactly as the maths says, and +28.8 dB on the
   pedal when the kernel was loaded by hand.
-* what does not work is getting the kernel *in*. The app's own upload (the "IR list" transaction exists in
-  the captures, its write format does not) is unknown, and the USB path this project does have
-  (`7E 03`/`7E 04` staging) delivers a frame of four fields but then stops replying for anything longer, so a
-  kernel has to go in three taps at a time and the replies are not reliable enough to build on. The platform's
-  file area would be the right home - the Launchpad writes it - but it is read-only from the firmware side.
+* what does not work yet is getting the kernel *in*. The app's own upload (the "IR list" transaction exists in
+  the captures, its write format does not) is unknown. The platform's file area - the right home for it - is
+  now writable from the link (see above), so the remaining work is the firmware-side join (read the file on
+  selection, send the taps to the DSP with retries) rather than a missing mechanism.
 * it would also be the most expensive stage in the chain: one tap costs about a thousand cycles a block once
   the rest of the chain is running (the history read is memory-bound), so sixty-four taps is roughly a third
   of the budget and would only fit in a preset that leaves other slots off.
