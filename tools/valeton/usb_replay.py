@@ -27,6 +27,7 @@ from gp5_proto import build_sysex, parse_sysex                   # noqa: E402
 
 FIXTURES = HERE / "fixtures" / "captured_frames.json"
 NOISE = (0x08, 0x45)                                             # acknowledgement and status
+LISTS = (0x15,)                                                  # list fragments: the length is the firmware's choice
 
 
 def sessions():
@@ -48,7 +49,13 @@ def split(rows):
 
 
 def shape(kind, seq, n, cmd):
-    return (kind, seq, n) if cmd not in NOISE else None
+    return (kind, seq, n) if cmd not in NOISE and kind not in LISTS else None
+
+
+def list_frames(got):
+    """The list fragment lengths the pedal sent, and whether the last one is the two-byte terminator."""
+    lens = [len(p) for c, i, p in got if c in LISTS]
+    return lens
 
 
 def replay(link, session, verbose):
@@ -72,6 +79,13 @@ def replay(link, session, verbose):
             time.sleep(0.02)                                     # let the burst finish arriving
         got_sig = [s for s in (shape(c, i, len(p), p[1] if len(p) > 1 else -1) for c, i, p in got) if s]
         all_got += got_sig
+        lists = list_frames(got)
+        if lists:
+            # a list carries as many records as the firmware keeps; the capture's first fragment and its
+            # two-byte terminator are what must match, not the number of fragments
+            exp_first = [e["len"] for e in want[k] if e["kind"] in LISTS]
+            ok_list = lists[0] == exp_first[0] and lists[-1] == 2
+            print(f"      list: {len(lists)} fragment(s), first {lists[0]} bytes, ends with {lists[-1]}")
         print(f"  {k + 1:2d}/{len(host)}  kind {f['kind']:#04x} cmd {f['cmd']:#04x}: "
               f"{len(got)} frames, {len(got_sig)} significant")
         link.flush()
