@@ -33,6 +33,26 @@ Consequence: a faithful port is a *decoding* (or measuring) project, not a trans
 `src/p2/app/*.c` would give us decompiler-shaped code that still does not produce sound, because the
 coprocessor it programs is not emulated anywhere.
 
+## What the research does give us: the real model list
+
+`docs/valeton-effect-catalogue.md` (generated from the research's `work/catalogue/gp5_effects.json`)
+is the pedal's own effect list, decoded from the app: **209 effects in ten chain slots**, each with the
+circuit it models and its exact controls. Examples:
+
+- DST: Green Drive (Ibanez TS-808), Black Tail (ProCo Rat), Face Fuzz (Fuzz Face), Bend Fuzz (Tone
+  Bender Mk II), Smooth Dist (Boss DS-1), Bass Crusher (Boss ODB-3) — Gain/Tone/VOL, 0–100.
+- AMP: 32 amps — Tweed Lux (Fender 5E3), Black Twin ('65 Twin), Marshell 800 (JCM800), Eddie 51
+  (Peavey 5150), Rector Dual (Dual Rectifier), Voxy 30HW (AC30), Ampage Classic (SVT) — with per-amp
+  controls (Gain, PRES, VOL, Bass, Middle, Treble, Bright…).
+- CAB: 40 cabinets; EQ: 5 graphic/parametric EQs; MOD: 11 (chorus, Phaser 90, Minivibe, tremolos);
+  DLY: 10 echoes; RVB: 10 reverbs; plus a gate, 10 pre-effects, and 80 "Tone Catch" captures.
+
+That list is the porting worklist. The model *identities* are the documented origin circuits, which is
+what makes a faithful implementation possible: a TS-808, a Rat, a JCM800 and a 4x12 are well-described
+circuits, and Valeton's own models are emulations of exactly those. What is not recoverable from the
+research is Valeton's *bit-level* DSP (see above); a port built from the origin circuits is the same
+class of model, implemented independently.
+
 ## Two viable routes
 
 **A. Decode the coprocessor program.** Take several effect modules (m10, m11, m14, m18, m20, m22), map the
