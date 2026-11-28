@@ -1,3 +1,8 @@
+## Cleanliness
+
+The deliverable's own rules (no stubs, no dead code, no vendor-transcribed assembly) are checked by
+`tools/audit_clean.py` and summarised in [cleanliness.md](cleanliness.md).
+
 # Valeton app compatibility — design and plan
 
 **Goal.** A GP-5 firmware, built from this fork of OpenGP5, that the installed Valeton

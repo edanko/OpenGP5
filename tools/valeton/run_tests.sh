@@ -15,3 +15,7 @@ $CC $CFLAGS $SRC tools/valeton/test_frame.c -o "$OUT/test_frame"
 "$OUT/test_frame"
 $CC $CFLAGS $SRC tools/valeton/test_app.c -o "$OUT/test_app"
 "$OUT/test_app"
+
+# the deliverable's own rules: no stubs, no dead code, no assembly in firmware code
+python3 tools/audit_clean.py >/dev/null && echo "PASS: cleanliness audit (no markers, no dead code, no firmware assembly)" || {
+    echo "FAIL: cleanliness audit"; python3 tools/audit_clean.py; exit 1; }
