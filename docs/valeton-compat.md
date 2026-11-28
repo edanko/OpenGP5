@@ -243,8 +243,36 @@ watchdog restarted it twice a second — reverted). Kept: the rate-limited "conn
 for another address / refused" log lines, and a debug-build dump (`GP5_BT_TRACE`) of the request's
 descriptor and first bytes.
 
-Next: dump the whole 34 bytes plus the descriptor's status/data pointer for one advertising event, and
-compare with a real CONNECT_IND captured from the phone, then fix the RX side for advertising events.
+### Round 22: the request is truncated at exactly 12 bytes
+
+Dumping the whole payload for the first request of a boot settled what "the payload is not there" means:
+
+```
+bluetooth: request hdr 2285 len 34 rxd 4 ptr 0B4E stat 881 ours-at 0744
+  bytes B7 87 4B CF 90 1C B9 E1 0E 26 8A CC 00 00 00 00 00
+```
+
+The first 12 bytes are there - InitA (the central's address) and AdvA (the pedal's, `B9 E1 0E 26 8A CC`)
+- and **everything after them is zero**: access address, CRCInit, WinSize/WinOffset, interval, latency,
+timeout, channel map, hop/SCA. `stat 0x881` sets none of the error bits the stack checks, so the packet
+looks valid and is 34 bytes long while its 22 bytes of LLData are missing. 12 bytes is exactly the payload
+size of a **scan request** - the shape the advertising event is otherwise built to answer.
+
+Tried, one flash each, all with the same truncation and no connection:
+
+| change | result |
+|---|---|
+| `C_RXWIN` 500 us, then 3000 us (advertising receive window) | 12 bytes, 0/4 connections |
+| `C_RXMAXB` 0 -> 37, `C_RXMAXT` 0 -> 3000 on the advertising context | 12 bytes, 0/4 |
+| scan-response slot removed from the chain (ADV_IND -> ADV_IND loop) | 12 bytes, 0/3 |
+
+All reverted; the shipped build is the platform's original radio configuration plus the rate-limited
+request logging. What this says: the core's advertising-event receive path only takes the
+scan-request-sized part of the answer, and the phone's requests must land in a path that survives it
+(the phone connected in earlier sessions). That makes the laptop useless as the validation instrument for
+this fix - the next test is the phone, comparing its request against the laptop's, or reading
+`lld_evt_start`/`lld_adv_start` in the MVsilicon SDK's `libBtStack.a` for how the advertising receive is
+configured instead of guessing registers.
 
 ## The BLE transport the app needs (session 3, from the phone's own logs)
 
