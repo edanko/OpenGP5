@@ -165,7 +165,15 @@ The `0xF0` was never missing from the *stream*: `proto_reply` builds the whole e
 USB-MIDI conversion copies every byte, `F0` included. What was wrong is the *split*: the notification pump took
 `min(mtu - 8, 239)` bytes per notification, which cuts wherever the boundary falls, so the app regularly got a
 notification that began in the middle of a frame, with no opener, and an app that decodes one notification at a
-time cannot act on that. **What the pedal actually sent the app (round 56).** The previous session's seventy-five notifications were
+time cannot act on that. **Driving the app from the host (rounds 57-59).** The app opens on "Please Select Your Device" with a link
+icon per product; that icon takes a synthetic tap and leads to "Search for devices", which lists the pedal. The
+scan screen's device row is the one control that does not: taps, long presses, double taps, small drags, and
+even kernel-level `sendevent` touches on `/dev/input/event3` - which *do* work, since the same method restarts
+the scan through its button - all leave the screen identical. Its scan runs about two minutes and then stops
+(visible in its log as `<stopScan>`), and the row still does not answer afterwards, so the connect step is a
+hand tap.
+
+**What the pedal actually sent the app (round 56).** The previous session's seventy-five notifications were
 still in the phone's log, so the whole stream could be decoded: fifty-nine complete `F0..F7` frames, including
 the five slot-list fragments (kind `0x15`, 100 bytes each, the last with the terminator) and twenty-seven acks.
 So the app received the list in full and in the shapes the captured stock session says it wants - and its screen
