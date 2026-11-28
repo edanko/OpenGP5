@@ -152,7 +152,17 @@ same controls and no capture exists).
 The app is told that number (`valeton_app_set_slots`) and lists exactly those slots, so it cannot offer one
 the firmware cannot keep; saving into slot 15 and loading it back was verified on the pedal.
 
-**Cost per block** measured one slot at a time: drive 48k, amp 47k, cabinet 37k, EQ 43k, mod 43k, delay 48k,
+**Cost per block** - and how it is measured, with a caveat. `tools/dsp_load.py` reads a report the firmware
+keeps itself (command `0x7F1C`): each block is timed with the core cycle counter, the audio blocks and the
+blocks that re-derive a slot are counted apart, and the average and worst are returned. Its *relative*
+readings are useful - one slot at a time it reports gate 28k, input 43k, drive 43k, cabinet 27k, EQ 36k,
+mod 59k, delay 37k, reverb 122k, tone 39k cycles, and a full chain around 356k on average. But the absolute
+number does not reconcile with the audio: 356k of a nominal 278 000-cycle budget would mean the DSP runs at
+four thirds of real time, and the same pedal plays a 440 Hz tone back at exactly 440.0 Hz. So either the core
+clock or the block size assumed by the budget is not what this build runs at, and no load claim should be
+made until that is settled - the report is a diagnostic, not a gate.
+
+**Cost per block** measured one slot at a time (platform report, see the caveat above): drive 48k, amp 47k, cabinet 37k, EQ 43k, mod 43k, delay 48k,
 reverb 106k, input 36k, harmoniser 78k of the 278k budget. Their sum is close to the budget, so a full chain
 is the case to watch - and it was verified by its outcome rather than by the counters: a heavy preset with
 nine blocks on plays a steady noise signal at -24 dBFS with every half-second window within 2.4 dB and no

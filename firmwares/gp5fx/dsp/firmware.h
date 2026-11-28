@@ -351,9 +351,18 @@ static float chain_sample(float x)
 static float live_in_pk, live_out_pk;
 static unsigned live_blocks;
 
+/* The chain times itself. The platform's worst-block counter mixes the block that re-derives a slot after a
+ * parameter change (several times heavier than an audio block) with the audio blocks themselves, so the two are
+ * counted apart here, and a command can start the counts again. */
+#define GP5_LOAD_BUDGET 278000u
+static uint32_t load_audio_max, load_retune_max, load_over, load_blocks, load_sum;
+
 static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
 {
     unsigned i;
+    const uint32_t load_t0 = GP5_CYCLE_COUNT();
+    const unsigned load_retune = dst_retune || amp_retune || cab_retune || mod_retune || dly_retune ||
+                                 rvb_retune || nr_retune || pre_retune || eq_retune || ns_retune;
 
     if (dst_retune) { drive_setup(); dst_retune = 0; }            /* off the sample clock, once per change */
     if (amp_retune) { amp_setup(); amp_retune = 0; }
@@ -376,6 +385,12 @@ static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
         out_right[i] = (int32_t)(y * AMP_SCALE);
     }
     live_blocks++;
+    {
+        const uint32_t dt = GP5_CYCLE_COUNT() - load_t0;
+        if (load_retune) { if (dt > load_retune_max) load_retune_max = dt; }
+        else { if (dt > load_audio_max) load_audio_max = dt; if (dt > GP5_LOAD_BUDGET) load_over++; load_sum += dt; }
+        load_blocks++;
+    }
 }
 
 /* ---- self-test (link command 0x7F11): the DSP's own measurement of the chain, no audio hardware needed ----
@@ -442,5 +457,17 @@ static int fw_command(uint32_t cmd, const uint8_t *payload, uint32_t n)
 {
     (void)payload; (void)n;
     if (cmd == 0x7F11u) return self_test();                       /* the DSP's own measurement of the chain */
+    if (cmd == 0x7F1Cu) {                                         /* [cmd][len][audio max][retune max][over][blocks] */
+        uint8_t r[4 + 20];
+        uint32_t v[5];
+        unsigned i;
+        /* the frame reaches a firmware command whole: [cmd u16][len u16][fields], so field 0 is payload[4] */
+        if (n >= 8u && payload[4] == 1u) { load_audio_max = load_retune_max = load_over = load_blocks = load_sum = 0; }
+        v[0] = load_audio_max; v[1] = load_retune_max; v[2] = load_over; v[3] = load_blocks; v[4] = load_sum;
+        r[0] = 0x1Cu; r[1] = 0x7Fu; r[2] = (uint8_t)sizeof r; r[3] = 0u;
+        for (i = 0; i < sizeof v; i++) r[4 + i] = ((const uint8_t *)v)[i];
+        gp5_reply(r, sizeof r);
+        return 1;
+    }
     return 0;                                                    /* the platform acknowledges unknown commands */
 }
