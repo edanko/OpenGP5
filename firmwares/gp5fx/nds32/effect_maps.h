@@ -4,6 +4,25 @@
 #ifndef GP5FX_EFFECT_MAPS_H
 #define GP5FX_EFFECT_MAPS_H
 
+/* block 0: NR, 1 models */
+static const int8_t nr_app_map[1][1] = {
+    /* AI Gate          */ {              GP5_P_NR_THRE },
+};
+
+/* block 1: PRE, 10 models */
+static const int8_t pre_app_map[10][8] = {
+    /* Comprosso        */ {          GP5_P_PRE_SUSTAIN,              GP5_P_PRE_VOL,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Comparoma 4      */ {          GP5_P_PRE_SUSTAIN,           GP5_P_PRE_ATTACK,              GP5_P_PRE_VOL,             GP5_P_PRE_CLIP,                         -1,                         -1,                         -1,                         -1 },
+    /* Enhancer         */ {             GP5_P_PRE_GAIN,            GP5_P_PRE_PLUS3,           GP5_P_PRE_BRIGHT,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Micro Boost      */ {             GP5_P_PRE_GAIN,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Beefy Boost      */ {             GP5_P_PRE_GAIN,              GP5_P_PRE_VOL,             GP5_P_PRE_BASS,           GP5_P_PRE_TREBLE,                         -1,                         -1,                         -1,                         -1 },
+    /* Toucher          */ {            GP5_P_PRE_SENSE,            GP5_P_PRE_RANGE,                GP5_P_PRE_Q,              GP5_P_PRE_MIX,             GP5_P_PRE_MODE,                         -1,                         -1,                         -1 },
+    /* Crier            */ {            GP5_P_PRE_DEPTH,             GP5_P_PRE_RATE,              GP5_P_PRE_VOL,              GP5_P_PRE_LOW,                GP5_P_PRE_Q,             GP5_P_PRE_HIGH,                         -1,                         -1 },
+    /* Clean Octa       */ {              GP5_P_PRE_LOW,             GP5_P_PRE_HIGH,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Harmony          */ {             GP5_P_PRE_HIGH,              GP5_P_PRE_LOW,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Detune           */ {                         -1,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1 },
+};
+
 /* block 2: DST, 10 models */
 static const int8_t dst_app_map[10][6] = {
     /* Green Drive      */ {             GP5_P_DST_GAIN,             GP5_P_DST_TONE,              GP5_P_DST_VOL,                         -1,                         -1,                         -1 },
@@ -102,6 +121,8 @@ static const int8_t rvb_app_map[10][8] = {
 #define MOD_MODELS 11
 #define DLY_MODELS 10
 #define RVB_MODELS 10
+#define PRE_MODELS 10
+#define NR_MODELS 1
 
 static const uint32_t dst_fxid[10] = {
     0x03000000u, 0x03000002u, 0x03000006u, 0x0300002Au, 0x03000029u, 0x03000030u, 0x0300002Bu, 0x03000022u, 0x03000024u, 0x03000040u
@@ -128,6 +149,14 @@ static const uint32_t dly_fxid[10] = {
 
 static const uint32_t rvb_fxid[10] = {
     0x0C00000Bu, 0x0C000000u, 0x0C000001u, 0x0C000002u, 0x0C000010u, 0x0C00000Fu, 0x0C000004u, 0x0C000006u, 0x0C000007u, 0x0C000015u
+};
+
+static const uint32_t pre_fxid[10] = {
+    0x00000000u, 0x00000001u, 0x0000001Au, 0x00000014u, 0x0000000Bu, 0x0100000Fu, 0x01000015u, 0x01000021u, 0x01000023u, 0x01000029u
+};
+
+static const uint32_t nr_fxid[1] = {
+    0x0000001Bu
 };
 
 

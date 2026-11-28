@@ -15,6 +15,7 @@
 #include "mod.h"
 #include "dly.h"
 #include "rev.h"
+#include "pre.h"
 
 #define SR            ((float)GP5_SAMPLE_RATE)
 #define AMP_CLIP      0.9999f                  /* the chain works in -1 .. 1 and clips at the end */
@@ -22,6 +23,36 @@
 #define SLEW_MS       8.0f                     /* settings glide over this long, so changes do not click */
 
 /* ------------------------------------------------------------------------------------ small helpers */
+
+/* ------------------------------------------------------------------------------------ input: the gate and the PRE slot */
+
+static struct gate_state gate;
+static struct pre_state pre;
+static unsigned nr_on = 1, pre_on = 1;
+static int pre_model = 3;
+static unsigned nr_retune, pre_retune;
+
+static void nr_setup(void)
+{
+    gate_configure(&gate, (float)gp5_param(GP5_P_NR_THRE), (float)gp5_param(GP5_P_NR_DECAY));
+}
+
+static void pre_setup(void)
+{
+    int m = (int)gp5_param(GP5_P_PRE_MODEL);
+    if (m < 0) m = 0;
+    if (m >= PRE_MODELS) m = PRE_MODELS - 1;
+    pre_model = m;
+    pre_configure(&pre, pre_model, (float)gp5_param(GP5_P_PRE_GAIN), (float)gp5_param(GP5_P_PRE_VOL),
+                  (float)gp5_param(GP5_P_PRE_SUSTAIN), (float)gp5_param(GP5_P_PRE_ATTACK),
+                  (float)gp5_param(GP5_P_PRE_CLIP), (float)gp5_param(GP5_P_PRE_BASS),
+                  (float)gp5_param(GP5_P_PRE_TREBLE), (float)gp5_param(GP5_P_PRE_BRIGHT),
+                  (float)gp5_param(GP5_P_PRE_PLUS3), (float)gp5_param(GP5_P_PRE_SENSE),
+                  (float)gp5_param(GP5_P_PRE_RANGE), (float)gp5_param(GP5_P_PRE_Q),
+                  (float)gp5_param(GP5_P_PRE_MIX), (unsigned)gp5_param(GP5_P_PRE_MODE),
+                  (float)gp5_param(GP5_P_PRE_DEPTH), (float)gp5_param(GP5_P_PRE_RATE),
+                  (float)gp5_param(GP5_P_PRE_LOW), (float)gp5_param(GP5_P_PRE_HIGH));
+}
 
 /* ------------------------------------------------------------------------------------ DST: the drive slot */
 
@@ -174,6 +205,8 @@ static void chain_reset(void)                                   /* clear every f
 {
     unsigned i;
     mod = (struct mod_state){ 0 };
+    gate = (struct gate_state){ 0 };
+    pre = (struct pre_state){ 0 };
     for (i = 0; i < DL_BUF; i++) dl_buf[i] = 0;
     dly = (struct dly_state){ 0 };
     for (i = 0; i < RV_COMB_LINE; i++) { rv_comb_buf[0][i] = rv_comb_buf[1][i] = 0; rv_comb_buf[2][i] = rv_comb_buf[3][i] = 0; }
@@ -197,8 +230,11 @@ static void fw_init(void)
     mod_setup();
     dly_setup();
     rev_setup();
+    nr_setup();
+    pre_setup();
     set_rates();
     dst_retune = amp_retune = cab_retune = mod_retune = dly_retune = rvb_retune = 0;
+    nr_retune = pre_retune = 0;
 
 }
 
@@ -213,6 +249,10 @@ static void fw_param(uint32_t id, int32_t value)
     else if (id == GP5_P_DST_MODEL || id == GP5_P_DST_TONE) dst_retune = 1;
     if (id == GP5_P_CAB_ON) cab_on = (unsigned)gp5_param(GP5_P_CAB_ON);
     else if (id == GP5_P_CAB_MODEL || id == GP5_P_CAB_VOL) cab_retune = 1;
+    if (id == GP5_P_NR_ON) nr_on = (unsigned)gp5_param(GP5_P_NR_ON);
+    else if (id == GP5_P_NR_THRE || id == GP5_P_NR_DECAY) nr_retune = 1;
+    if (id == GP5_P_PRE_ON) pre_on = (unsigned)gp5_param(GP5_P_PRE_ON);
+    else if (id >= GP5_P_PRE_MODEL && id <= GP5_P_PRE_HIGH) pre_retune = 1;
     if (id == GP5_P_RVB_ON) rvb_on = (unsigned)gp5_param(GP5_P_RVB_ON);
     else if (id == GP5_P_RVB_MODEL || id == GP5_P_RVB_MIX || id == GP5_P_RVB_DECAY ||
              id == GP5_P_RVB_DAMP || id == GP5_P_RVB_PREDLY || id == GP5_P_RVB_MOD ||
@@ -240,6 +280,9 @@ static float chain_sample(float x)
         in_dc_y = dc;
         x = dc;
     }
+
+    if (nr_on) x = gate_sample(&gate, x);
+    if (pre_on) x = pre_sample(&pre, pre_model, x);
 
     if (dst_on)
         x = drive_sample(&drive, dst_model, x, pv[GP5_P_DST_GAIN], pv[GP5_P_DST_TONE], pv[GP5_P_DST_VOL],
@@ -274,6 +317,8 @@ static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
     if (mod_retune) { mod_setup(); mod_retune = 0; }
     if (dly_retune) { dly_setup(); dly_retune = 0; }
     if (rvb_retune) { rev_setup(); rvb_retune = 0; }
+    if (nr_retune) { nr_setup(); nr_retune = 0; }
+    if (pre_retune) { pre_setup(); pre_retune = 0; }
     for (i = 0; i < GP5_BLOCK; i++) {
         float x = (float)in[i] / GP5_FULL_SCALE;
         float y = chain_sample(x);
@@ -320,6 +365,12 @@ static int self_test(void)
     unsigned i;
     const unsigned k0 = 5u;                                      /* 5 * 44100 / 1024 = 215.3 Hz */
     float in2 = 0.0f, out2 = 0.0f;
+
+    /* the self-test runs the chain as it is configured now: take every slot's settings from the
+     * parameters first, so a measurement never reports a slot that was set up before the last change */
+    dst_retune = amp_retune = cab_retune = mod_retune = dly_retune = rvb_retune = nr_retune = pre_retune = 1;
+    drive_setup(); amp_setup(); cab_setup(); mod_setup(); dly_setup(); rev_setup(); nr_setup(); pre_setup();
+    dst_retune = amp_retune = cab_retune = mod_retune = dly_retune = rvb_retune = nr_retune = pre_retune = 0;
 
     /* run two windows' worth and measure the second: filters and the glides have settled by then */
     for (i = 0; i < 2u * TEST_N; i++) {

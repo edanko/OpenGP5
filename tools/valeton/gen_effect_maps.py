@@ -47,8 +47,18 @@ RVB_MAP = {
     "mix": "GP5_P_RVB_MIX", "decay": "GP5_P_RVB_DECAY", "damp": "GP5_P_RVB_DAMP",
     "trail": "GP5_P_RVB_TRAIL", "mod": "GP5_P_RVB_MOD",
 }
-SLOTS = {"DST": (2, 6, NAME_MAP), "AMP": (3, 8, AMP_MAP), "MOD": (6, 8, MOD_MAP), "DLY": (7, 8, DLY_MAP),
-         "RVB": (8, 8, RVB_MAP)}
+PRE_MAP = {
+    "sustain": "GP5_P_PRE_SUSTAIN", "vol": "GP5_P_PRE_VOL", "volume": "GP5_P_PRE_VOL",
+    "attack": "GP5_P_PRE_ATTACK", "clip": "GP5_P_PRE_CLIP", "gain": "GP5_P_PRE_GAIN",
+    "bright": "GP5_P_PRE_BRIGHT", "+3db": "GP5_P_PRE_PLUS3", "bass": "GP5_P_PRE_BASS",
+    "treble": "GP5_P_PRE_TREBLE", "sense": "GP5_P_PRE_SENSE", "range": "GP5_P_PRE_RANGE",
+    "q": "GP5_P_PRE_Q", "mix": "GP5_P_PRE_MIX", "mode": "GP5_P_PRE_MODE",
+    "depth": "GP5_P_PRE_DEPTH", "rate": "GP5_P_PRE_RATE", "low": "GP5_P_PRE_LOW",
+    "high": "GP5_P_PRE_HIGH",
+}
+NR_MAP = { "thre": "GP5_P_NR_THRE" }
+SLOTS = {"NR": (0, 1, NR_MAP), "PRE": (1, 8, PRE_MAP), "DST": (2, 6, NAME_MAP), "AMP": (3, 8, AMP_MAP),
+         "MOD": (6, 8, MOD_MAP), "DLY": (7, 8, DLY_MAP), "RVB": (8, 8, RVB_MAP)}
 
 
 def slot_effects(cat, slot):
@@ -89,9 +99,11 @@ def main():
     out.append(f"#define MOD_MODELS {counts['MOD']}")
     out.append(f"#define DLY_MODELS {counts['DLY']}")
     out.append(f"#define RVB_MODELS {counts['RVB']}")
+    out.append(f"#define PRE_MODELS {counts['PRE']}")
+    out.append(f"#define NR_MODELS {counts['NR']}")
     out.append("")
     # the effect ids the app sends with "change effect in block" (0x47), one per model in the same order
-    for slot, ident in (("DST", "dst_fxid"), ("AMP", "amp_fxid"), ("CAB", "cab_fxid"), ("MOD", "mod_fxid"), ("DLY", "dly_fxid"), ("RVB", "rvb_fxid")):
+    for slot, ident in (("DST", "dst_fxid"), ("AMP", "amp_fxid"), ("CAB", "cab_fxid"), ("MOD", "mod_fxid"), ("DLY", "dly_fxid"), ("RVB", "rvb_fxid"), ("PRE", "pre_fxid"), ("NR", "nr_fxid")):
         ids = [e["fxid"] for e in slot_effects(cat, slot)]
         out.append(f"static const uint32_t {ident}[{len(ids)}] = {{")
         out.append("    " + ", ".join(f"0x{i:08X}u" for i in ids))

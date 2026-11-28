@@ -110,6 +110,18 @@ int fw_app_effect(unsigned block, uint32_t effect_id)
 {
     int m;
     switch (block) {
+    case 0:
+        if (model_of(nr_fxid, NR_MODELS, effect_id) != 0) return 0;
+        gp5_param_set(GP5_P_NR_ON, 1);
+        gp5_app_patch_effect(0u, effect_id);
+        return 1;
+    case 1: {
+        int m1 = model_of(pre_fxid, PRE_MODELS, effect_id);
+        if (m1 < 0) return 0;                                 /* the pitch models are not modelled yet */
+        gp5_param_set(GP5_P_PRE_MODEL, m1);
+        gp5_app_patch_effect(1u, effect_id);
+        return 1;
+    }
     case 2:
         m = model_of(dst_fxid, DST_MODELS, effect_id);
         if (m < 0) return 0;
@@ -155,6 +167,8 @@ int fw_app_effect(unsigned block, uint32_t effect_id)
 int fw_app_block_on(unsigned block, unsigned on)
 {
     switch (block) {
+    case 0: gp5_param_set(GP5_P_NR_ON, on ? 1 : 0); return 1;
+    case 1: gp5_param_set(GP5_P_PRE_ON, on ? 1 : 0); return 1;
     case 2: gp5_param_set(GP5_P_DST_ON, on ? 1 : 0); return 1;
     case 3: gp5_param_set(GP5_P_AMP_ON, on ? 1 : 0); return 1;
     case 4: gp5_param_set(GP5_P_CAB_ON, on ? 1 : 0); return 1;
@@ -181,6 +195,21 @@ int fw_app_store(unsigned slot)
 int fw_app_param(unsigned block, unsigned param, float value)
 {
     switch (block) {
+    case 0:                                                   /* NR: the gate's own threshold */
+        if (param == 0u) { gp5_param_set(GP5_P_NR_THRE, scaled(value, 0, 100)); return 1; }
+        return 0;
+    case 1: {                                                 /* PRE: the input slot, per model */
+        int model = (int)gp5_param(GP5_P_PRE_MODEL);
+        int id;
+        if (model < 0 || model >= PRE_MODELS || param >= 8u) return 0;
+        id = pre_app_map[model][param];
+        if (id < 0) return 0;
+        if (id == GP5_P_PRE_RATE) gp5_param_set((unsigned)id, scaled(value * 100.0f, 10, 1000));
+        else if (id == GP5_P_PRE_BRIGHT || id == GP5_P_PRE_PLUS3 || id == GP5_P_PRE_MODE)
+            gp5_param_set((unsigned)id, scaled(value, 0, 1));
+        else gp5_param_set((unsigned)id, scaled(value, 0, 100));
+        return 1;
+    }
     case 2: {                                                 /* DST: the drive slot, per model */
         int model = (int)gp5_param(GP5_P_DST_MODEL);
         int id;

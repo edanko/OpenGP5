@@ -53,4 +53,27 @@
     P(RVB_DAMP,   "Damp",        "Reverb",  0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(RVB_PREDLY, "Pre-Delay",   "Reverb",  0, 200,   0, GP5_U_MS,      GP5_P_DSP | GP5_P_PRESET)                \
     P(RVB_MOD,    "Rev Mod",     "Reverb",  0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
-    P(RVB_TRAIL,  "Rev Trail",   "Reverb",  0,   1,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)
+    P(RVB_TRAIL,  "Rev Trail",   "Reverb",  0,   1,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
+    P(NR_ON,      "Noise Gate",  "Input",   0,   1,   1, GP5_U_NONE,    GP5_P_DSP)                               \
+    P(NR_THRE,    "Gate Thre",   "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(NR_DECAY,   "Gate Decay",  "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_MODEL,  "Pre Model",   "Input",   0,   6,   3, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_ON,     "Pre",         "Input",   0,   1,   1, GP5_U_NONE,    GP5_P_DSP)                               \
+    P(PRE_GAIN,   "Pre Gain",    "Input",   0, 100,  20, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_VOL,    "Pre VOL",     "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_SUSTAIN,"Sustain",     "Input",   0, 100,  20, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_ATTACK, "Comp Attack", "Input",   0, 100,  60, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_CLIP,   "Comp Clip",   "Input",   0, 100,  10, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_BASS,   "Pre Bass",    "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_TREBLE, "Pre Treble",  "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_BRIGHT, "Bright",      "Input",   0,   1,   1, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_PLUS3,  "+3 dB",       "Input",   0,   1,   1, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_SENSE,  "Sense",       "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_RANGE,  "Range",       "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_Q,      "Q",           "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_MIX,    "Pre Mix",     "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    C(PRE_MODE,   "Wah Mode",    "Input",   2, "Down|Up", 0,            GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_DEPTH,  "Wah Depth",   "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_RATE,   "Wah Rate",    "Input",  10, 1000, 50, GP5_U_CUSTOM,  GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_LOW,    "Wah Low",     "Input",   0, 100,  25, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_HIGH,   "Wah High",    "Input",   0, 100,  60, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)
