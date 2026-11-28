@@ -1,91 +1,77 @@
 # GP-5 FX
 
-**Status: the DST slot is the pedal's real drive set; the rest is still a reference chain.** The ten
-drives below are the models the pedal offers, with their own controls and circuits
-([catalogue](../../docs/valeton-effect-catalogue.md)); the amp tone stack, cabinet, chorus, delay and
-reverb are still ordinary designs standing in until their slots are ported
-([plan](../../docs/valeton-effects-port.md)).
+A firmware for the Valeton GP-5 that gives the pedal the ten effect slots the Valeton app shows, the app's
+patch and preset protocol, and the DSP work to make them sound. It is an application on top of the OpenGP5
+platform: plain C on both processors, no vendor code, no assembly.
 
-A guitar chain for the pedal, controlled from the Valeton app (or the screen, the knobs and MIDI):
+## What it does
 
-    overdrive -> amp tone stack -> cabinet -> chorus -> delay -> reverb
-
-## The DST slot: ten real drive models
-
-| model | circuit modelled | knobs |
-|---|---|---|
-| Green Drive | Ibanez TS-808 | Gain, Tone, VOL |
-| Yellow Drive | Boss OD-1 | Gain, VOL |
-| Super Drive | Boss SD-1 (MIJ) | Gain, Tone, VOL |
-| Smooth Dist | Boss DS-1 (MIJ) | Gain, Tone, VOL |
-| Plustortion | MXR Distortion+ | Gain, VOL |
-| Crunchist | MI Audio Crunch Box | Gain, Tone, VOL |
-| Black Tail | ProCo Rat (LM308) | Gain, Filter, VOL |
-| Bend Fuzz | Tone Bender Mk II | Fuzz, VOL |
-| Face Fuzz | Fuzz Face (germanium) | Fuzz, VOL |
-| Bass Crusher | Boss ODB-3 | Gain, Blend, VOL, Bass, Treble |
-
-`Drive Model` picks one (0–9); each model's gain range, clipper shape and symmetry, coupling high-pass
-and tone network are its own (`dsp/drive.h`), so the ten sound and respond differently — measured on the
-pedal: TS-808 19.6 % THD at full gain, Distortion+ 15.0 %, Rat 26.5 %, Fuzz Face 26.2 %, ODB-3 26.4 %
-with its clean blend, and the TS-808's tone control moves harmonics from 9.9 % (dark) to 15.0 % (bright).
-
-## How the app's blocks map
-
-The preset record has one block per chain slot (catalogue order: gate, pre, **drive**, **amp**, cab, eq,
-**mod**, **delay**, **reverb**). `fw_app_param()` in `nds32/firmware.c` maps them, per model where the knob
-order differs:
-
-| app block | parameters | our parameters |
-|---|---|---|
-| 2 (drive) | per model, catalogue order | Gain/Tone or Filter/Fuzz, VOL, Blend, Bass, Treble |
-| 3 (amp) | 3, 4, 5 | Bass, Mid, Treble |
-| 6 (mod) | 0, 1, 7 | chorus rate (Hz), depth, mix |
-| 7 (delay) | 0, 1, 7 | time (ms), feedback, mix |
-| 8 (reverb) | 0 | reverb mix |
-
-## Controls
+| slot | what is in it |
 |---|---|
-| turn PARA | pick a row: drive, tone, level, overdrive on/off, delay mix, reverb mix |
-| click PARA | adjust the row picked (turn to change, click again when done) |
-| hold PARA | save the sound into the preset shown |
-| foot switch | overdrive on / off (LED mint / dim red) |
-| volume knob | output level (the platform's default) |
-| MIDI | controller 20 + k sets parameter k over its whole range; Program Change 0–3 loads presets |
-| Valeton app | its parameter writes are mapped onto this chain (`fw_app_param()` in `nds32/firmware.c`) |
+| NR | a noise gate |
+| PRE | ten input models: boosts, compressors, a wah and a pitch shifter (octave, harmony, detune) |
+| DST | ten drives, from a clean boost to fuzz |
+| AMP | 32 amp voicings across the Fender, Vox, Marshall, Orange, modern and bass families, plus two acoustic preamps |
+| CAB | twenty built-in cabinets, plus **twenty user slots** that convolve an impulse response you supply |
+| EQ | five 5-band equalisers |
+| MOD | eleven modulation models: choruses, flangers, phaser, vibe, tremolo, rotary |
+| DLY | ten delays, including tape and analog voicings |
+| RVB | ten reverbs, from a small room to a plate |
+| N→S | a tone shaper for the last position in the chain |
 
-## The sound (`dsp/firmware.h`)
-
-Ordinary float C, about 400 lines: a smooth asymmetric overdrive, a three-band RBJ tone stack,
-a one-pole cabinet, a modulated-delay chorus, a one-second delay and a Freeverb-style reverb.
-Big buffers live in the 122 KB block (106 KB used), the rest in 19.5 KB of variables (4.5 KB used).
-
-## The Valeton app's mapping
-
-The app edits its patch record by block index and parameter index. The stock preset's blocks are
-what this chain answers to, so the app's own screens drive the effects here:
-
-| app block | parameters | chain |
-|---|---|---|
-| 0 | 0 | level |
-| 1 | 0, 1, 2, 3 | drive, bass, mid, treble |
-| 6 | 0, 1, 7 | chorus rate (Hz), depth, mix |
-| 7 | 0, 1, 7 | delay time (ms), feedback, mix |
-| 8 | 0 | reverb mix |
-
-## Checking it
-
-```
-python3 tools/run_effect.py gp5fx in.wav out.wav --set Drive=100 --set Delay_Mix=50   # on the computer
-gp5_link.py set Drive 100 && gp5_link.py raw 117f1100     # the DSP's own measurement, on the pedal
-```
-
-`0x7F11` runs a settling test tone through the real chain on the DSP and replies with the input and
-output levels and the first two harmonics, so the pedal can be checked without a guitar or a cable.
+The chain runs in a 278,000-cycle budget per block with every slot on and the heaviest model in each, at about
+four fifths of the budget - measured on the pedal, not estimated.
 
 ## Building and flashing
 
-```
-platform/build_firmware.sh gp5fx
+```sh
+bash platform/build_firmware.sh gp5fx            # -> build/GP-5_gp5fx.bin
 python3 tools/gp5tool.py flash build/GP-5_gp5fx.bin --sections all
 ```
+
+The image is an ordinary OpenGP5 image: the factory loader takes it, and the pedal's own screen and controls
+work as any OpenGP5 firmware's do.
+
+## The app
+
+The app's own protocol is implemented and was verified against captures of a real session: the device
+handshake, the per-block effect list, reading and writing a patch record, changing a patch, changing an effect
+or a parameter, switching a block, reading the preset list, and saving and loading presets.
+
+**Over Bluetooth the app cannot connect yet.** The pedal advertises, a central sees it and reaches
+"connected", but the pedal's radio never receives the connect request itself - it receives the scan requests
+that precede it and nothing else. Every mechanism that can be reached without the phone or a radio sniffer has
+been tried and ruled out; `docs/valeton-compat.md` records them. Over USB everything above works.
+
+## Presets and impulse responses
+
+Sixteen presets, which is what the platform's 8 KB store holds one record each. The app lists exactly that many
+and refuses any other, so it never offers a slot the firmware cannot keep.
+
+To install a cabinet impulse response (up to 64 taps, 1.45 ms, which is the part of a cabinet that carries its
+character):
+
+```sh
+python3 tools/ir_upload.py --file my-response.f32    # little-endian float32, installed as "ir0"
+```
+
+or put the taps in a file called `ir0` .. `ir19` in the platform's file area and select the slot in the app.
+`tools/ir_upload.py --check` installs a two-tap difference filter and measures the result: it should come out at
++32 dB from 100 Hz to 4 kHz.
+
+## Checking it
+
+```sh
+python3 tools/verify_all.py            # host tests, build, image, simulator, self-test, app sessions
+python3 tools/verify_all.py --sweep DST,RVB   # plus a model sweep per slot on the pedal
+python3 tools/dsp_bench.py slots       # what each slot costs, from a known state
+```
+
+## Limits
+
+* **Bluetooth connection**: see above. This is the one thing standing between the firmware and the app over
+  the air.
+* **The amp models and the two flangers**: the catalogue carries no captures for them, so they are voiced from
+  gain range, output trim and family. Two rows that agree on all three sound the same, and the sweep checks for
+  that; telling these apart properly needs the captures.
+* **N→S**: one tone shaper, because the captures carry its control curves but not its response.
