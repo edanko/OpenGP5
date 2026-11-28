@@ -150,6 +150,13 @@ int fw_app_patch(unsigned number)
     return gp5_preset_load(number) ? 1 : 0;
 }
 
+/* The app asked for a save (command 0x46): store the current sound in that patch slot, the same way the
+ * pedal's own hold-PARA save does. */
+int fw_app_store(unsigned slot)
+{
+    return gp5_preset_save(slot) ? 1 : 0;
+}
+
 int fw_app_param(unsigned block, unsigned param, float value)
 {
     switch (block) {

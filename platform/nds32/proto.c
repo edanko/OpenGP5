@@ -88,6 +88,12 @@ static void valeton_block(void *ctx, unsigned block, unsigned on)
     (void)fw_app_block_on(block, on);
 }
 
+static void valeton_store(void *ctx, unsigned slot)
+{
+    (void)ctx;
+    (void)fw_app_store(slot);
+}
+
 static void valeton_patch_pick(void *ctx, unsigned number)
 {
     (void)ctx;
@@ -107,6 +113,7 @@ void proto_init(void)
     valeton_app_set_effect_hook(&valeton, valeton_effect, 0);
     valeton_app_set_block_hook(&valeton, valeton_block, 0);
     valeton_app_set_patch_hook(&valeton, valeton_patch_pick, 0);
+    valeton_app_set_store_hook(&valeton, valeton_store, 0);
 }
 
 

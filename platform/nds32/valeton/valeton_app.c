@@ -210,6 +210,13 @@ void valeton_app_set_block_hook(struct valeton_app *a, valeton_block_fn fn, void
     a->block_ctx = ctx;
 }
 
+void valeton_app_set_store_hook(struct valeton_app *a, valeton_store_fn fn, void *ctx)
+{
+    if (a == 0) return;
+    a->store = fn;
+    a->store_ctx = ctx;
+}
+
 void valeton_app_set_patch_hook(struct valeton_app *a, valeton_patch_fn fn, void *ctx)
 {
     if (a == 0) return;
@@ -232,6 +239,8 @@ void valeton_app_init(struct valeton_app *a, valeton_send_fn send, void *ctx)
     a->block_ctx = 0;
     a->patch = 0;
     a->patch_ctx = 0;
+    a->store = 0;
+    a->store_ctx = 0;
 }
 
 int valeton_app_handle(struct valeton_app *a, const struct valeton_frame *f)
@@ -282,6 +291,12 @@ int valeton_app_handle(struct valeton_app *a, const struct valeton_frame *f)
         break;
     case VALETON_CMD_CHANGE_PARAM:
         handle_change_param(a, f);
+        break;
+    case VALETON_CMD_RECORD_WRITE:               /* the stock's record write: low byte = slot */
+        if (f->nargs >= 4u && a->store)
+            a->store(a->store_ctx, (unsigned)f->args[0]);
+        send_status(a, VALETON_CMD_STATUS, 0x00u);
+        send_ack(a);
         break;
     case VALETON_CMD_CHANGE_EFFECT:              /* block u32, block u32, effect id u32 */
         if (f->nargs >= 12u && a->effect)

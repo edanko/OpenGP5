@@ -603,6 +603,7 @@ __attribute__((weak)) int fw_app_param(unsigned block, unsigned param, float val
 __attribute__((weak)) int fw_app_effect(unsigned block, uint32_t effect_id) { (void)block; (void)effect_id; return 0; }
 __attribute__((weak)) int fw_app_block_on(unsigned block, unsigned on) { (void)block; (void)on; return 0; }
 __attribute__((weak)) int fw_app_patch(unsigned number) { (void)number; return 0; }
+__attribute__((weak)) int fw_app_store(unsigned slot) { (void)slot; return 0; }
 __attribute__((weak)) int fw_draw(int force) { (void)force; return 0; }
 __attribute__((weak)) void fw_tick(void) {}
 __attribute__((weak)) void fw_foot_down(void) {}

@@ -75,9 +75,50 @@ static void check_patch_effects(void)
     ck(rec[124] == 0x01u && rec[127] == 0x0Fu, "patch: the last slot lands at 124");
 }
 
+/* the commands that carry the app's model, block, preset and save choices */
+static unsigned stored_slot, store_calls, patched_to, patch_calls;
+
+static void on_store(void *ctx, unsigned slot) { (void)ctx; stored_slot = slot; store_calls++; }
+static void on_patch(void *ctx, unsigned number) { (void)ctx; patched_to = number; patch_calls++; }
+
+/* build a frame body the parser accepts: crc, kind, seq, len, payload */
+static unsigned make_frame(uint8_t *body, uint8_t kind, uint8_t seq, uint8_t flag, uint8_t cmd,
+                           const uint8_t *args, unsigned nargs)
+{
+    unsigned i, n = nargs + 2u;
+    body[1] = kind; body[2] = seq; body[3] = (uint8_t)n; body[4] = flag; body[5] = cmd;
+    for (i = 0; i < nargs; i++) body[6u + i] = args[i];
+    body[0] = valeton_crc8(0, body + 1, n + 3u);
+    return n + 4u;
+}
+
+static void check_app_commands(void)
+{
+    static struct valeton_app sub;
+    uint8_t body[64], args[8];
+    struct valeton_frame f;
+
+    valeton_app_init(&sub, record_send, NULL);
+    valeton_app_set_store_hook(&sub, on_store, NULL);
+    valeton_app_set_patch_hook(&sub, on_patch, NULL);
+
+    args[0] = 3u; args[1] = args[2] = args[3] = 0u;
+    ck(valeton_frame_parse(body, make_frame(body, 1u, 0u, 0x11u, 0x46u, args, 4u), &f),
+       "save frame parses");
+    ck(valeton_app_handle(&sub, &f) == 1, "0x46 is the app layer's");
+    ck(store_calls == 1u && stored_slot == 3u, "0x46 delivers the patch slot");
+
+    args[0] = 5u; args[1] = args[2] = args[3] = 0u;
+    ck(valeton_frame_parse(body, make_frame(body, 1u, 0u, 0x11u, 0x43u, args, 4u), &f),
+       "patch-select frame parses");
+    ck(valeton_app_handle(&sub, &f) == 1, "0x43 is the app layer's");
+    ck(patch_calls == 1u && patched_to == 5u, "0x43 delivers the patch number");
+}
+
 int main(void)
 {
     check_patch_effects();
+    check_app_commands();
     static struct valeton_app app;
     unsigned i, requests = 0;
 

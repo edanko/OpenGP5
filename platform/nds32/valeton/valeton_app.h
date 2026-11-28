@@ -33,6 +33,9 @@ typedef void (*valeton_block_fn)(void *ctx, unsigned block, unsigned on);
 /* The app selected a preset: the patch number. Optional. */
 typedef void (*valeton_patch_fn)(void *ctx, unsigned number);
 
+/* The app asked the pedal to store its current sound in a patch slot (command 0x46). Optional. */
+typedef void (*valeton_store_fn)(void *ctx, unsigned slot);
+
 struct valeton_app {
     struct valeton_state state;
     valeton_send_fn send;
@@ -45,6 +48,8 @@ struct valeton_app {
     void *block_ctx;
     valeton_patch_fn patch;
     void *patch_ctx;
+    valeton_store_fn store;
+    void *store_ctx;
 };
 
 /* Commands as the app sends them (kind 0x01, flag 0x11 = write, 0x12 = read). */
@@ -61,6 +66,7 @@ struct valeton_app {
 #define VALETON_CMD_CHANGE_PARAM 0x48u
 #define VALETON_CMD_TOGGLE_BLOCK 0x49u
 #define VALETON_CMD_OPEN_CHECK   0x4Au
+#define VALETON_CMD_RECORD_WRITE 0x46u
 
 #define VALETON_FLAG_SET  0x11u
 #define VALETON_FLAG_GET  0x12u
@@ -73,6 +79,7 @@ void valeton_app_set_param_hook(struct valeton_app *a, valeton_param_fn fn, void
 void valeton_app_set_effect_hook(struct valeton_app *a, valeton_effect_fn fn, void *ctx);
 void valeton_app_set_block_hook(struct valeton_app *a, valeton_block_fn fn, void *ctx);
 void valeton_app_set_patch_hook(struct valeton_app *a, valeton_patch_fn fn, void *ctx);
+void valeton_app_set_store_hook(struct valeton_app *a, valeton_store_fn fn, void *ctx);
 
 /* Handle one request. Returns 1 when the frame belongs to the app and was answered (always
  * echoed), 0 when it is not an app frame and the caller should keep its own handling. */
