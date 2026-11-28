@@ -171,6 +171,26 @@ The result on the same heavy preset: **263k of the 278k budget**, 661 blocks a s
 budget a heavier model choice (an oversampled drive at model 3 measured 287k on its own) can still push a
 block over, so trimming the reverb and the modulation further is the next piece of work.
 
+**The twenty user-IR cabinets: a plan, not a feature.** These slots hold a short impulse response the player
+supplies, so the cabinet has to convolve rather than shape with a fixed network. That was written and measured
+this round, and then taken out again, because nothing in this build can install an impulse response:
+
+* the convolution itself is straightforward and was verified: a 64-tap FIR with a doubled history buffer (so
+  the read is a plain run of samples and never wraps) gives the response it should - a two-tap difference
+  kernel measured **+32 dB from 100 Hz to 4 kHz** offline, exactly as the maths says, and +28.8 dB on the
+  pedal when the kernel was loaded by hand.
+* what does not work is getting the kernel *in*. The app's own upload (the "IR list" transaction exists in
+  the captures, its write format does not) is unknown, and the USB path this project does have
+  (`7E 03`/`7E 04` staging) delivers a frame of four fields but then stops replying for anything longer, so a
+  kernel has to go in three taps at a time and the replies are not reliable enough to build on. The platform's
+  file area would be the right home - the Launchpad writes it - but it is read-only from the firmware side.
+* it would also be the most expensive stage in the chain: one tap costs about a thousand cycles a block once
+  the rest of the chain is running (the history read is memory-bound), so sixty-four taps is roughly a third
+  of the budget and would only fit in a preset that leaves other slots off.
+
+So the slot list stays as it is: twenty ids the app offers and this firmware answers with the model cabinet,
+until the upload format is known.
+
 **The stage dispatch was the biggest cost of all.** With the chain already running as one loop per stage,
 an EQ whose every band sat at 0 dB still measured 24k cycles a block - more than the same EQ with its bands
 moved. The cause was dispatching *per sample*: a switch on the stage number plus a call, sixty-four times a

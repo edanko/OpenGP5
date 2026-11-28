@@ -487,14 +487,6 @@ static int fw_command(uint32_t cmd, const uint8_t *payload, uint32_t n)
 {
     (void)payload; (void)n;
     if (cmd == 0x7F11u) return self_test();                       /* the DSP's own measurement of the chain */
-    if (cmd == 0x7F1Du) {                                         /* the floating-point status word, to check */
-        uint8_t r[8];                                             /* that flush-to-zero is really on */
-        uint32_t v = *(volatile uint32_t *)0xE000EF34u;
-        r[0] = 0x1Du; r[1] = 0x7Fu; r[2] = (uint8_t)sizeof r; r[3] = 0u;
-        r[4] = (uint8_t)v; r[5] = (uint8_t)(v >> 8); r[6] = (uint8_t)(v >> 16); r[7] = (uint8_t)(v >> 24);
-        gp5_reply(r, sizeof r);
-        return 1;
-    }
     if (cmd == 0x7F1Cu) {                                         /* [cmd][len][audio max][retune max][over][blocks] */
         uint8_t r[4 + 24];
         uint32_t v[6];
