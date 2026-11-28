@@ -15,6 +15,8 @@
 #include "fonts/sans_12.h"
 #include "effect_maps.h"
 
+static int apply_app_param(unsigned block, unsigned param, float value);
+
 /* the page, in signal order: the input stage, the drive, the amp, the cabinet, and the three effects.
  * Every slot's model comes first in its group, so the pedal itself can pick which effect is in each one. */
 static const uint8_t rows[] = {
@@ -203,6 +205,44 @@ int fw_app_effect(unsigned block, uint32_t effect_id)
     }
 }
 
+int fw_app_param(unsigned block, unsigned param, float value)
+{
+    return apply_app_param(block, param, value);
+}
+
+/* ---- the app's whole-patch write (command 0x41) ----------------------------------------------------------
+ * The record is 458 bytes: eight effect ids as little-endian u32 from offset 96, then ten blocks of eight
+ * float32 parameters from offset 132 (32 bytes per block, four per parameter). The slot order of the ids is
+ * the chain's - drive, amp, cabinet, eq, mod, delay, reverb, tone catch - and the parameter blocks are the
+ * app's own block numbers, the same ones its single-parameter writes use. */
+static uint32_t rec_u32(const uint8_t *p)
+{
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+static float rec_f32(const uint8_t *p)
+{
+    union { uint32_t u; float f; } v;
+    v.u = rec_u32(p);
+    return v.f;
+}
+
+int fw_app_patch_record(const uint8_t *rec, unsigned len)
+{
+    static const uint8_t block_of_slot[8] = { 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u };   /* dst, amp, cab, eq, mod, dly, rvb, tone catch */
+    unsigned k, p;
+
+    if (rec == 0 || len < 132u + 320u) return 0;
+    for (k = 0; k < 8u; k++) {
+        uint32_t id = rec_u32(rec + 96u + 4u * k);
+        if (id != 0u) (void)fw_app_effect(block_of_slot[k], id);   /* the tone-catch slot has no model here */
+    }
+    for (k = 0; k < 10u; k++)                                      /* the models are set first: the maps depend on them */
+        for (p = 0; p < 8u; p++)
+            (void)apply_app_param(k, p, rec_f32(rec + 132u + 32u * k + 4u * p));
+    return 1;
+}
+
 /* The app switched a block on or off (command 0x49): the drive, amp and cabinet blocks have that switch. */
 int fw_app_block_on(unsigned block, unsigned on)
 {
@@ -233,7 +273,7 @@ int fw_app_store(unsigned slot)
     return gp5_preset_save(slot) ? 1 : 0;
 }
 
-int fw_app_param(unsigned block, unsigned param, float value)
+static int apply_app_param(unsigned block, unsigned param, float value)
 {
     switch (block) {
     case 0:                                                   /* NR: the gate's own threshold */

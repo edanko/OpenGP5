@@ -22,7 +22,10 @@ extern uint8_t proto_port;               /* 0: USB; 1: the second MIDI port (Blu
 /* the second MIDI port (weak; a firmware with Bluetooth defines them): USB-MIDI-shaped events, 4 bytes each */
 unsigned gp5_midi_port_read(uint8_t *ev, unsigned max);
 int      gp5_midi_port_write(const uint8_t *ev, unsigned n);
-#define PROTO_REQ_MAX 64        /* longest `7E xx` request payload */
+/* The longest payload a frame may carry. A `7E xx` request is at most 64 bytes, but the Valeton
+ * app's patch and list fragments put 98 data bytes in one frame (100 with their flag and command), and a
+ * frame that does not fit is dropped silently - which is what made the app's record writes disappear. */
+#define PROTO_REQ_MAX 128
 extern uint8_t proto_req[PROTO_REQ_MAX];
 extern unsigned proto_req_len;
 

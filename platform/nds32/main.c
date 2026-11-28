@@ -604,6 +604,7 @@ __attribute__((weak)) int fw_app_effect(unsigned block, uint32_t effect_id) { (v
 __attribute__((weak)) int fw_app_block_on(unsigned block, unsigned on) { (void)block; (void)on; return 0; }
 __attribute__((weak)) int fw_app_patch(unsigned number) { (void)number; return 0; }
 __attribute__((weak)) int fw_app_store(unsigned slot) { (void)slot; return 0; }
+__attribute__((weak)) int fw_app_patch_record(const uint8_t *r, unsigned n) { (void)r; (void)n; return 0; }
 __attribute__((weak)) int fw_draw(int force) { (void)force; return 0; }
 __attribute__((weak)) void fw_tick(void) {}
 __attribute__((weak)) void fw_foot_down(void) {}

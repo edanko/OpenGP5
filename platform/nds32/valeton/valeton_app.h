@@ -36,6 +36,10 @@ typedef void (*valeton_patch_fn)(void *ctx, unsigned number);
 /* The app asked the pedal to store its current sound in a patch slot (command 0x46). Optional. */
 typedef void (*valeton_store_fn)(void *ctx, unsigned slot);
 
+/* The app sent a whole patch record back (command 0x41, five fragments), e.g. after it edited the patch
+ * in its own screens or restored one: the pedal applies it. Optional. */
+typedef void (*valeton_record_fn)(void *ctx, const uint8_t *record, unsigned len);
+
 struct valeton_app {
     struct valeton_state state;
     valeton_send_fn send;
@@ -50,6 +54,10 @@ struct valeton_app {
     void *patch_ctx;
     valeton_store_fn store;
     void *store_ctx;
+    valeton_record_fn record;
+    void *record_ctx;
+    uint8_t record_buf[VALETON_PATCH_BYTES];   /* the write side's fragments, assembling one record */
+    uint8_t record_have;                        /* one bit per fragment received                  */
 };
 
 /* Commands as the app sends them (kind 0x01, flag 0x11 = write, 0x12 = read). */
@@ -79,6 +87,7 @@ void valeton_app_set_param_hook(struct valeton_app *a, valeton_param_fn fn, void
 void valeton_app_set_effect_hook(struct valeton_app *a, valeton_effect_fn fn, void *ctx);
 void valeton_app_set_block_hook(struct valeton_app *a, valeton_block_fn fn, void *ctx);
 void valeton_app_set_patch_hook(struct valeton_app *a, valeton_patch_fn fn, void *ctx);
+void valeton_app_set_record_hook(struct valeton_app *a, valeton_record_fn fn, void *ctx);
 void valeton_app_set_store_hook(struct valeton_app *a, valeton_store_fn fn, void *ctx);
 
 /* Handle one request. Returns 1 when the frame belongs to the app and was answered (always

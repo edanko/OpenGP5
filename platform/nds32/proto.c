@@ -88,6 +88,12 @@ static void valeton_block(void *ctx, unsigned block, unsigned on)
     (void)fw_app_block_on(block, on);
 }
 
+static void valeton_record(void *ctx, const uint8_t *rec, unsigned len)
+{
+    (void)ctx;
+    (void)fw_app_patch_record(rec, len);
+}
+
 static void valeton_store(void *ctx, unsigned slot)
 {
     (void)ctx;
@@ -114,6 +120,7 @@ void proto_init(void)
     valeton_app_set_block_hook(&valeton, valeton_block, 0);
     valeton_app_set_patch_hook(&valeton, valeton_patch_pick, 0);
     valeton_app_set_store_hook(&valeton, valeton_store, 0);
+    valeton_app_set_record_hook(&valeton, valeton_record, 0);
 }
 
 
@@ -182,7 +189,7 @@ static int frame_done(void)
         proto_reply(0x01, 0, ack, 3);
         return PROTO_TO_LOADER;
     }
-    if (body[1] == 0x01) {
+    if (body[1] == 0x01 || body[1] == 0x05) {       /* 0x05: list and patch fragments (the app also writes records this way) */
         struct valeton_frame f;
         if (valeton_frame_parse(body, n, &f) && valeton_app_handle(&valeton, &f))
             return PROTO_NONE;

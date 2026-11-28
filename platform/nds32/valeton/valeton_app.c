@@ -8,6 +8,7 @@
 #include "valeton_lists.h"
 #include "valeton_defaults.h"
 #include "valeton_patch.h"
+#include <string.h>
 
 
 #define LIST_RECORD       20u    /* u32 index + 16-byte name */
@@ -42,6 +43,28 @@ static void send_status(struct valeton_app *a, uint8_t cmd, uint8_t status)
     payload[1] = cmd;
     payload[2] = status;
     send_payload(a, 0x01u, 0u, payload, sizeof payload);
+}
+
+static void send_ack(struct valeton_app *a);
+
+/* The app writes a record back the way it reads one: five kind-0x05 fragments, the first carrying
+ * flag/cmd and the continuations carrying 00 00, each covering the next 98 bytes. The last one is 66
+ * bytes, which is what completes the 458-byte record. */
+static void patch_write_fragment(struct valeton_app *a, const struct valeton_frame *f)
+{
+    unsigned off = (unsigned)f->seq * PATCH_PER_FRAGMENT;
+    unsigned n = f->nargs;                                   /* a kind-0x05 payload is the record's bytes */
+
+    if (off >= VALETON_PATCH_BYTES) return;
+    if (n > VALETON_PATCH_BYTES - off) n = VALETON_PATCH_BYTES - off;
+    memcpy(a->record_buf + off, f->args, n);
+    a->record_have |= (uint8_t)(1u << (f->seq & 7u));
+    if (a->record_have == 0x1Fu) {                            /* all five parts: a whole record */
+        a->record_have = 0;
+        if (a->record)
+            a->record(a->record_ctx, a->record_buf, VALETON_PATCH_BYTES);
+    }
+    send_ack(a);
 }
 
 static void send_ack(struct valeton_app *a)
@@ -210,6 +233,13 @@ void valeton_app_set_block_hook(struct valeton_app *a, valeton_block_fn fn, void
     a->block_ctx = ctx;
 }
 
+void valeton_app_set_record_hook(struct valeton_app *a, valeton_record_fn fn, void *ctx)
+{
+    if (a == 0) return;
+    a->record = fn;
+    a->record_ctx = ctx;
+}
+
 void valeton_app_set_store_hook(struct valeton_app *a, valeton_store_fn fn, void *ctx)
 {
     if (a == 0) return;
@@ -241,10 +271,17 @@ void valeton_app_init(struct valeton_app *a, valeton_send_fn send, void *ctx)
     a->patch_ctx = 0;
     a->store = 0;
     a->store_ctx = 0;
+    a->record = 0;
+    a->record_ctx = 0;
+    a->record_have = 0;
 }
 
 int valeton_app_handle(struct valeton_app *a, const struct valeton_frame *f)
 {
+    if (f->kind == 0x05u && f->flag != VALETON_FLAG_GET) {     /* the record coming back from the app */
+        patch_write_fragment(a, f);
+        return 1;
+    }
     if (a == 0 || f == 0 || f->kind != 0x01u || f->seq != 0u || f->nargs > VALETON_REPLY_MAX)
         return 0;
     if (f->flag != VALETON_FLAG_SET && f->flag != VALETON_FLAG_GET && f->flag != VALETON_FLAG_ACK)

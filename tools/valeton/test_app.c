@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "valeton_app.h"
+#include <string.h>
 #include "valeton_patch.h"
 #include "fixtures/frames.h"
 
@@ -75,6 +76,18 @@ static void check_patch_effects(void)
     ck(rec[124] == 0x01u && rec[127] == 0x0Fu, "patch: the last slot lands at 124");
 }
 
+/* the app writing a whole record back: five kind-0x05 fragments, first carrying flag/cmd */
+static uint8_t got_record[512];
+static unsigned got_record_len, record_calls;
+
+static void on_record(void *ctx, const uint8_t *rec, unsigned len)
+{
+    (void)ctx;
+    record_calls++;
+    got_record_len = len;
+    if (len <= sizeof got_record) memcpy(got_record, rec, len);
+}
+
 /* the commands that carry the app's model, block, preset and save choices */
 static unsigned stored_slot, store_calls, patched_to, patch_calls;
 
@@ -95,7 +108,7 @@ static unsigned make_frame(uint8_t *body, uint8_t kind, uint8_t seq, uint8_t fla
 static void check_app_commands(void)
 {
     static struct valeton_app sub;
-    uint8_t body[64], args[8];
+    uint8_t body[200], args[8];
     struct valeton_frame f;
 
     valeton_app_init(&sub, record_send, NULL);
@@ -107,6 +120,27 @@ static void check_app_commands(void)
        "save frame parses");
     ck(valeton_app_handle(&sub, &f) == 1, "0x46 is the app layer's");
     ck(store_calls == 1u && stored_slot == 3u, "0x46 delivers the patch slot");
+
+    /* the patch record coming back: five fragments of 98,98,98,98,66 data bytes */
+    {
+        static const unsigned part[5] = { 98u, 98u, 98u, 98u, 66u };
+        uint8_t data[458];
+        unsigned k, off = 0;
+        for (k = 0; k < sizeof data; k++) data[k] = (uint8_t)(0x40u + k);
+        valeton_app_set_record_hook(&sub, on_record, NULL);
+        for (k = 0; k < 5u; k++) {
+            unsigned off0 = off;
+            off += part[k];
+            ck(valeton_frame_parse(body, make_frame(body, 0x05u, (uint8_t)k,
+                                                    k == 0u ? 0x11u : 0x00u,   /* the first fragment carries flag/cmd */
+                                                    k == 0u ? 0x41u : 0x00u,
+                                                    data + off0, part[k]), &f),
+               "record fragment parses");
+            ck(valeton_app_handle(&sub, &f) == 1, "the app layer takes a record fragment");
+        }
+        ck(record_calls == 1u && got_record_len == 458u, "the five fragments complete one record");
+        ck(got_record[0] == 0x40u && got_record[457] == (uint8_t)(0x40u + 457u), "the record's bytes arrive in order");
+    }
 
     args[0] = 5u; args[1] = args[2] = args[3] = 0u;
     ck(valeton_frame_parse(body, make_frame(body, 1u, 0u, 0x11u, 0x43u, args, 4u), &f),

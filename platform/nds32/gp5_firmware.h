@@ -69,6 +69,9 @@ int fw_app_patch(unsigned number);
 /* The app asked to store the current sound in a patch slot (command 0x46). */
 int fw_app_store(unsigned slot);
 
+/* The app sent a whole patch record back (command 0x41): apply its models and parameters. */
+int fw_app_patch_record(const uint8_t *record, unsigned len);
+
 /* Put an effect id into the patch record the app reads (slot order: drive, amp, cabinet, eq, mod,
  * delay, reverb, tone catch). The platform owns the record; a firmware calls this when its model
  * changes, so a patch read shows the model that is actually selected. */
