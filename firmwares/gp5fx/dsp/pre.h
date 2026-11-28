@@ -1,6 +1,6 @@
 /* pre.h — the input stage: the pedal's NR gate and its PRE models.
  *
- * The names and controls are the pedal's (docs/valeton-effect-catalogue.md). The PRE family is four
+ * The names and controls are the pedal's. The PRE family is four
  * kinds of thing wearing one name, and each entry says which it is: a boost (a gain with the model's own
  * tone shaping), a compressor (a detector driving a gain with a soft clipper after it), an enhancer (a
  * gain with a fixed high lift), or a wah (a band-pass state-variable filter whose centre comes either from

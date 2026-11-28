@@ -53,30 +53,6 @@ int fw_take(uint32_t *id, uint32_t *value);
 unsigned fw_setting_count(void);
 int fw_param_get(uint32_t id, uint32_t *value);
 int fw_param_set(uint32_t id, uint32_t value);
-/* The Valeton app's parameter writes (the app-compatibility layer): the patch record's block index and
- * parameter index, and the value the app sent. A firmware maps them onto its own parameters
- * (gp5_param_set) and returns 1 when the write meant something; 0 (the default) ignores it. */
-int fw_app_param(unsigned block, unsigned param, float value);
-
-/* The app picked an effect for a block (command 0x47) or switched a block on/off (0x49). A firmware
- * maps the effect id onto its own model; returning 0 means "not mine" and the app sees the normal ack. */
-int fw_app_effect(unsigned block, uint32_t effect_id);
-int fw_app_block_on(unsigned block, unsigned on);
-
-/* The app selected a preset (command 0x43). The firmware loads the matching sound. */
-int fw_app_patch(unsigned number);
-
-/* The app asked to store the current sound in a patch slot (command 0x46). */
-int fw_app_store(unsigned slot);
-
-/* The app sent a whole patch record back (command 0x41): apply its models and parameters. */
-int fw_app_patch_record(const uint8_t *record, unsigned len);
-
-/* Put an effect id into the patch record the app reads (slot order: drive, amp, cabinet, eq, mod,
- * delay, reverb, tone catch). The platform owns the record; a firmware calls this when its model
- * changes, so a patch read shows the model that is actually selected. */
-void gp5_app_patch_effect(unsigned slot, uint32_t id);
-
 /* ---- provided by the platform (1.0) ---- */
 unsigned gp5_knob(void);                  /* the volume knob, 0..255 (filtered) */
 void gp5_level_own(int own);              /* 1: the firmware sets the output level (gp5_level_set); 0 (the default):
@@ -129,10 +105,6 @@ unsigned gp5_store_load(uint32_t id, void *dst, unsigned max);
 const uint8_t *gp5_file(uint32_t firm, const char *name, uint32_t *len);
 int gp5_file_check(uint32_t firm, const char *name);              /* 1 = present and intact */
 unsigned gp5_file_each(uint32_t firm, void (*fn)(const char *name, const uint8_t *data, uint32_t len, void *ctx), void *ctx);
-/* Write one, for a computer without the Launchpad: only blank sectors are used, so an existing file is never
- * destroyed; the data must be in RAM, 4-byte aligned, at most FILE_WRITE_MAX bytes. 0 = written and verified. */
-#define FILE_WRITE_MAX 8192u
-int gp5_file_write(uint32_t firm, const char *name, const void *data, uint32_t len);
 int gp5_store_save(uint32_t id, const void *src, unsigned len);    /* 0 = saved and read back */
 /* Maths: this processor has no C library either. gp5_math.h (platform/dsp, on the include path) declares the
  * platform's sinf, cosf, tanf, expf, exp2f, logf, log2f, ...; one file of the firmware includes "gp5_math.c" to

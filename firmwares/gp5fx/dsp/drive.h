@@ -1,6 +1,6 @@
 /* drive.h — the DST slot: the pedal's ten drive models, one table entry each.
  *
- * The models, their controls and their circuits are the pedal's own (docs/valeton-effect-catalogue.md,
+ * The models, their controls and their circuits are the pedal's own (,
  * decoded from the app): Green Drive is the Ibanez TS-808, Black Tail the ProCo Rat, Face Fuzz the
  * Fuzz Face, and so on. Each entry is the *model of that circuit*, not a copy of Valeton's DSP: the
  * gain range, the clip's shape and symmetry, the coupling high-pass and the tone network are the

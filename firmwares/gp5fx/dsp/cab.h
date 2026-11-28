@@ -1,6 +1,6 @@
 /* cab.h — the CAB slot: the pedal's 20 cabinet models, one table entry each.
  *
- * The names are the pedal's (docs/valeton-effect-catalogue.md): TWD 1x8 is the tweed-era small combo,
+ * The names are the pedal's: TWD 1x8 is the tweed-era small combo,
  * BritGN 4x12 the British big-box stack, Ampage 4x10 the bass cab, and so on. (The catalogue's other 20
  * slots are "User IR 1..20" — user impulse responses; those need real convolution and are not modelled
  * here yet.)

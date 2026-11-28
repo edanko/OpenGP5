@@ -43,8 +43,6 @@
 #include "proto.h"
 #include "gp5_firmware.h"
 #include "gp5_params.h"
-#include "valeton/valeton_app.h"
-#include "valeton/valeton_patch.h"
 
 
 #define REG32(a) (*(volatile uint32_t *)(a))
@@ -61,68 +59,8 @@ static int port_write(uint8_t *ev, unsigned n) { return proto_port ? gp5_midi_po
 uint8_t proto_req[PROTO_REQ_MAX];
 unsigned proto_req_len;
 
-/* The Valeton Android app's command layer (platform/nds32/valeton/). It shares this frame
- * envelope; its replies go back through proto_reply, to the port the request came from. */
-static struct valeton_app valeton;
-
-static void valeton_send(void *ctx, uint8_t kind, uint8_t seq, const uint8_t *payload, unsigned n)
-{
-    (void)ctx;
-    proto_reply(kind, seq, payload, n);
-}
-
-static void valeton_param(void *ctx, unsigned block, unsigned param, float value)
-{
-    (void)ctx;
-    (void)fw_app_param(block, param, value);
-}
-
-static void valeton_effect(void *ctx, unsigned block, uint32_t effect_id)
-{
-    (void)ctx;
-    (void)fw_app_effect(block, effect_id);
-}
-
-static void valeton_block(void *ctx, unsigned block, unsigned on)
-{
-    (void)ctx;
-    (void)fw_app_block_on(block, on);
-}
-
-static void valeton_record(void *ctx, const uint8_t *rec, unsigned len)
-{
-    (void)ctx;
-    (void)fw_app_patch_record(rec, len);
-}
-
-static void valeton_store(void *ctx, unsigned slot)
-{
-    (void)ctx;
-    (void)fw_app_store(slot);
-}
-
-static void valeton_patch_pick(void *ctx, unsigned number)
-{
-    (void)ctx;
-    (void)fw_app_patch(number);
-}
-
-/* A firmware changed its model for a chain slot: put the effect id into the patch record the app reads. */
-void gp5_app_patch_effect(unsigned slot, uint32_t id)
-{
-    valeton_patch_set_effect(valeton.state.patch, slot, id);
-}
-
 void proto_init(void)
 {
-    valeton_app_init(&valeton, valeton_send, 0);
-    valeton_app_set_param_hook(&valeton, valeton_param, 0);
-    valeton_app_set_effect_hook(&valeton, valeton_effect, 0);
-    valeton_app_set_block_hook(&valeton, valeton_block, 0);
-    valeton_app_set_patch_hook(&valeton, valeton_patch_pick, 0);
-    valeton_app_set_store_hook(&valeton, valeton_store, 0);
-    valeton_app_set_record_hook(&valeton, valeton_record, 0);
-    valeton_app_set_slots(&valeton, gp5_preset_count());
 }
 
 
@@ -190,11 +128,6 @@ static int frame_done(void)
     if (body[1] == 0x01 && len == 2 && body[4] == 0x11 && body[5] == 0x6F) {
         proto_reply(0x01, 0, ack, 3);
         return PROTO_TO_LOADER;
-    }
-    if (body[1] == 0x01 || body[1] == 0x05) {       /* 0x05: list and patch fragments (the app also writes records this way) */
-        struct valeton_frame f;
-        if (valeton_frame_parse(body, n, &f) && valeton_app_handle(&valeton, &f))
-            return PROTO_NONE;
     }
     if (body[1] == 0x01 && len >= 2 && len <= sizeof proto_req && body[4] == 0x7E) {
         for (i = 0; i < len; i++) proto_req[i] = body[4 + i];

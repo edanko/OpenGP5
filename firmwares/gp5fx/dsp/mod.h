@@ -1,6 +1,6 @@
 /* mod.h — the MOD slot: the pedal's 11 modulation models, one table entry each.
  *
- * The names and controls are the pedal's (docs/valeton-effect-catalogue.md). They fall into the usual
+ * The names and controls are the pedal's. They fall into the usual
  * families, and each entry says which one it is plus its own numbers: a chorus sweeps a short delay, a
  * flanger sweeps a much shorter one inside a feedback loop, a phaser sweeps all-pass stages instead of a
  * delay, and the tremolos modulate level — with the bias tremolo's asymmetric shape and the rotary's

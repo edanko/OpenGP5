@@ -34,7 +34,7 @@ unsigned gp5_param_format(unsigned id, int32_t value, char *out);
 #define GP5_UI_MENU_MIN 0x80u
 #define GP5_UI_MENU_MAX 0xFEu
 #define GP5_UI_ROWS_MAX 48u
-#define GP5_UI_VISIBLE_MAX 3u
+#define GP5_UI_VISIBLE_MAX 8u
 
 typedef struct {
     uint32_t bg, ink, dim, accent, on_accent;          /* 0xRRGGBB */

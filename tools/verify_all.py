@@ -53,7 +53,7 @@ def main():
     a = ap.parse_args()
 
     print("host")
-    run("host tests (frames, app session, cleanliness)", ["sh", "tools/valeton/run_tests.sh"])
+    run("platform host tests", ["sh", "tools/test_all.sh"])
     run("firmware builds without warnings",
         ["bash", "-c", "out=$(bash platform/build_firmware.sh gp5fx 2>&1); echo \"$out\" | grep -ciE 'warning|error'; "
                        "test \"$(echo \\\"$out\\\" | grep -ciE 'warning|error')\" = 0 && echo \"$out\" | grep -q 'one image'"])
@@ -100,13 +100,26 @@ def main():
     results.append(("DSP self-test", *check(selftest), ""))
     print(f"  {'PASS' if results[-1][1] else 'FAIL'}  DSP self-test")
 
-    for session in (1, 2):
-        ok = run(f"app session {session} replays as captured",
-                 ["build/venv/bin/python", "tools/valeton/usb_replay.py", "--session", str(session)], timeout=300)
+    def params():
+        """The phone remote's protocol: describe (7E 12), read (7E 11) and write (7E 10) a parameter."""
+        import struct
+        p = L.params(link)                      # 7E 12 + 7E 11, the whole table with its values
+        if len(p) < 2:
+            return False
+        before = p[1]["value"]
+        target = before + 1 if before < p[1]["max"] else before - 1
+        L.ask(link, [0x7E, 0x10, 1, 0, *struct.pack("<i", target)])
+        pl = L.ask(link, [0x7E, 0x11, 1, 0, 1])
+        now = struct.unpack_from("<h", pl, 3)[0] if pl and pl[2] >= 1 else before
+        L.ask(link, [0x7E, 0x10, 1, 0, *struct.pack("<i", before)])
+        return now == target
+
+    results.append(("phone remote protocol (7E 12 / 7E 11 / 7E 10)", *check(params), ""))
+    print(f"  {'PASS' if results[-1][1] else 'FAIL'}  phone remote protocol (7E 12 / 7E 11 / 7E 10)")
 
     if a.sweep:
         for slot in a.sweep.split(","):
-            run(f"every {slot} model sounds", ["build/venv/bin/python", "tools/valeton/model_sweep.py", "--slot", slot],
+            run(f"every {slot} model sounds", ["build/venv/bin/python", "tools/model_sweep.py", "--slot", slot],
                 timeout=900)
 
     return summary()

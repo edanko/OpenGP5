@@ -108,7 +108,8 @@ void gp5_ui_page_turn(gp5_ui_page_t *p, int d)
     unsigned r;
     setup(p);
     if (!p->n || !d) return;
-    if (!p->adjusting || p->rows[p->cursor] >= GP5_UI_MENU_MIN) {   /* pick a row (no wrap: the ends are felt) */
+    if (!p->adjusting || (p->rows[p->cursor] != GP5_UI_PRESETS && p->rows[p->cursor] >= GP5_UI_MENU_MIN)) {
+                                                       /* pick a row (no wrap: the ends are felt) */
         int c = (int)p->cursor + d;
         p->cursor = (uint8_t)(c < 0 ? 0 : c >= (int)p->n ? (int)p->n - 1 : c);
         return;
@@ -142,7 +143,7 @@ void gp5_ui_page_click(gp5_ui_page_t *p)
     setup(p);
     if (!p->n) return;
     r = p->rows[p->cursor];
-    if (r >= GP5_UI_MENU_MIN) { fw_row_pick(r); return; }        /* a menu row: the firmware decides */
+    if (r != GP5_UI_PRESETS && r >= GP5_UI_MENU_MIN) { fw_row_pick(r); return; }   /* a menu row: the firmware decides */
     if (!p->adjusting && r != GP5_UI_PRESETS && (gp5_param_table[r].flags & GP5_P_READONLY)) return;
     p->adjusting = !p->adjusting;
 }

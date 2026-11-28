@@ -1,6 +1,6 @@
 /* amp.h — the AMP slot: the pedal's 32 amp models, one table entry each.
  *
- * The models and their names are the pedal's (docs/valeton-effect-catalogue.md): Tweed Lux is the Fender
+ * The models and their names are the pedal's: Tweed Lux is the Fender
  * 5E3, Marshell 800 the JCM800, Eddie 51 the Peavey 5150, Rector Dual the Dual Rectifier, and so on. Each
  * entry gives the circuit family (which fixes the tone stack's corner frequencies and the mid's Q), the
  * gain range the Gain knob sweeps, how hard the input stage clips, and the model's own output trim.

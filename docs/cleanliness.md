@@ -1,7 +1,7 @@
 # Cleanliness
 
 The firmware is meant to be readable C: no stubs, no dead placeholders, no vendor-transcribed assembly.
-`tools/audit_clean.py` turns those claims into checks (`tools/valeton/run_tests.sh` runs it as a gate):
+`tools/audit_clean.py` turns those claims into checks (`tools/test_all.sh` runs it as a gate):
 
 | check | what it rejects |
 |---|---|

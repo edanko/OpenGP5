@@ -240,10 +240,3 @@ int gp5_preset_rename(unsigned n, const char *name)
 unsigned gp5_preset_record_id(unsigned n) { return id_base() | (n & 0xFFu); }
 #endif
 
-/* The app's patch record is the Valeton layer's (proto.c) in a full build; a build without it - the
- * simulator, the parameter tests - gets this no-op so a firmware may still publish its model choices. */
-__attribute__((weak)) void gp5_app_patch_effect(unsigned slot, uint32_t id)
-{
-    (void)slot;
-    (void)id;
-}

@@ -2,7 +2,7 @@
  * keeps them across power-off, puts the preset-marked ones in the four presets, and lets the computer and the
  * Valeton app read and set them. The Valeton app's parameter writes are mapped onto these in nds32/firmware.c.
  *
- * The DST slot is the pedal's own ten drive models (docs/valeton-effect-catalogue.md): DST_MODEL picks one,
+ * The DST slot is the pedal's own ten drive models: DST_MODEL picks one,
  * and the knobs that model has are the ones the app edits (Gain / Tone / VOL, plus Blend, Bass and Treble on
  * the bass drive). A model without a Tone knob simply ignores it. */
 #define GP5_PARAMS(P, C)                                                                                       \

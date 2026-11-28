@@ -1,6 +1,6 @@
 /* dly.h — the DLY slot: the pedal's ten echo models, one table entry each.
  *
- * The names and controls are the pedal's (docs/valeton-effect-catalogue.md). They share one delay line
+ * The names and controls are the pedal's. They share one delay line
  * and differ in how the repeat is coloured and moved: the digital echoes are clean, the analog and
  * magnetic ones darken with each pass, the tube one saturates, the reverse one plays its segment
  * backwards, the ring one multiplies the repeat by a sine, and the sweep one moves the read head.

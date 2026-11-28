@@ -1,6 +1,6 @@
 /* rev.h — the RVB slot: the pedal's ten reverb models, one table entry each.
  *
- * The names and controls are the pedal's (docs/valeton-effect-catalogue.md). They share a Schroeder
+ * The names and controls are the pedal's. They share a Schroeder
  * network — four damped combs into two all-passes — and differ in how big the room is (the comb lengths),
  * how dark the tail gets (damping), how much pre-delay there is, and whether the tail moves. The spring
  * model is the short, bright, metallic corner of the same network rather than a separate algorithm.

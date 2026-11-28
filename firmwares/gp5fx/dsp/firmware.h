@@ -17,7 +17,6 @@
 #include "mod.h"
 #include "dly.h"
 #include "rev.h"
-#include "ircab.h"
 #include "ns.h"
 #include "pre.h"
 
@@ -203,8 +202,6 @@ static struct rev_lines rv_lines = {
 };
 
 static struct rev_state rv;
-static struct ircab_state ircab;                /* the user IR the app selected, if any */
-static int cab_user_ir = -1;                    /* -1: the cabinet model in use; 0..19: a user IR */
 static struct ns_state ns;
 static unsigned ns_on, ns_retune;
 
@@ -264,7 +261,6 @@ static void fw_init(void)
 {
     params_cache();
     chain_reset();
-    ircab_reset(&ircab);
     dst_on = (unsigned)gp5_param(GP5_P_DST_ON);
     drive_setup();
     amp_setup();
@@ -338,11 +334,7 @@ static void chain_block(unsigned stage, unsigned n)
                                       pv[GP5_P_DST_TREBLE]);
             break;
     case 3: if (amp_on) for (i = 0; i < n; i++) blk[i] = amp_sample(&amp, amp_model, blk[i], pv[GP5_P_AMP_GAIN], pv[GP5_P_AMP_VOL]); break;
-    case 4: if (cab_on) {
-            if (cab_user_ir >= 0 && ircab.taps_set) { for (i = 0; i < n; i++) blk[i] = ircab_sample(&ircab, blk[i]); }
-            else for (i = 0; i < n; i++) blk[i] = cab_sample(&cab, blk[i]);
-        }
-        break;
+    case 4: if (cab_on) for (i = 0; i < n; i++) blk[i] = cab_sample(&cab, blk[i]); break;
     case 5: if (eq_on) for (i = 0; i < n; i++) blk[i] = eq_sample(&eq, blk[i]); break;
     case 6: if (mod_on) for (i = 0; i < n; i++) blk[i] = mod_sample(&mod, mod_model, blk[i]); break;
     case 7: if (dly_on) for (i = 0; i < n; i++) blk[i] = dly_sample(&dly, dly_model, blk[i], dl_buf, &dl_pos); break;
@@ -495,46 +487,5 @@ static int fw_command(uint32_t cmd, const uint8_t *payload, uint32_t n)
 {
     (void)payload; (void)n;
     if (cmd == 0x7F11u) return self_test();                       /* the DSP's own measurement of the chain */
-    if (cmd == 0x7F30u) {                                         /* [slot][offset][count][taps as float32] */
-        unsigned off, count, i;
-        float taps[4];
-        if (n < 3u) return 1;
-        off = payload[5]; count = payload[6];
-        if (count > sizeof taps / sizeof taps[0]) count = (unsigned)(sizeof taps / sizeof taps[0]);
-        if (3u + 4u * count > n) count = (n - 3u) / 4u;
-        for (i = 0; i < count; i++) {
-            const uint8_t *b = payload + 7u + 4u * i;
-            uint32_t u = (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
-            float f;
-            memcpy(&f, &u, sizeof f);
-            taps[i] = f;
-        }
-        ircab_load(&ircab, off, count, taps);
-        gp5_ack();
-        return 1;
-    }
-    if (cmd == 0x7F31u) {                                         /* [slot, or 0xFF for the models again] */
-        if (n >= 1u) {
-            cab_user_ir = payload[4] == 0xFFu ? -1 : (int)payload[4];
-            if (cab_user_ir >= 0 && !ircab.taps_set) cab_user_ir = -1;   /* nothing loaded: keep the model */
-        }
-        gp5_ack();
-        return 1;
-    }
-    if (cmd == 0x7F1Cu) {                                         /* [cmd][len][audio max][retune max][over][blocks] */
-        uint8_t r[4 + 24];
-        uint32_t v[6];
-        unsigned i;
-        /* the frame reaches a firmware command whole: [cmd u16][len u16][fields], so field 0 is payload[4] */
-        if (n >= 8u && payload[4] == 1u) {
-            load_audio_max = load_retune_max = load_over = load_blocks = load_sum = load_retune_n = 0;
-        }
-        v[0] = load_audio_max; v[1] = load_retune_max; v[2] = load_over; v[3] = load_blocks;
-        v[4] = load_sum; v[5] = load_retune_n;
-        r[0] = 0x1Cu; r[1] = 0x7Fu; r[2] = (uint8_t)sizeof r; r[3] = 0u;
-        for (i = 0; i < sizeof v; i++) r[4 + i] = ((const uint8_t *)v)[i];
-        gp5_reply(r, sizeof r);
-        return 1;
-    }
     return 0;                                                    /* the platform acknowledges unknown commands */
 }
