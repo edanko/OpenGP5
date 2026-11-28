@@ -33,7 +33,7 @@ struct dly_desc {
 static const struct dly_desc dly_table[] = {
     { "Pure Eko",   DLY_CLEAN },
     { "Analog Eko", DLY_ANALOG },
-    { "Slapback",   DLY_CLEAN },
+    { "Slapback",   DLY_WARM },    /* one short dark repeat: the warm family, not a clean copy */
     { "Sweetie",    DLY_WARM },
     { "Mag Eko",    DLY_TAPE },
     { "Tube Eko",   DLY_TUBE },
