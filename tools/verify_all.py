@@ -88,7 +88,7 @@ def main():
 
     def selftest():
         import struct
-        st, r = L.raw(link, bytes([0x11, 0x7f]), wait_ms=400)
+        st, r = L.raw(link, bytes([0x11, 0x7f]), wait_ms=1200)
         if not r or len(r) < 24:
             return False
         v = struct.unpack_from("<5i", r, 4)

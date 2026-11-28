@@ -34,6 +34,7 @@ struct eq_band {
 struct eq_state {
     struct eq_band band[EQ_BANDS];
     float vol;
+    unsigned active;                 /* which bands are not at 0 dB: those are the only ones that do anything */
 };
 
 /* one peaking biquad: unity gain away from the centre, `db` at it, bandwidth from q */
@@ -55,10 +56,14 @@ static void eq_peak(struct eq_band *b, float hz, float db, float q)
 static void eq_configure(struct eq_state *s, int model, const float *band_db, float vol)
 {
     unsigned i;
+    s->active = 0u;
     for (i = 0; i < EQ_BANDS; i++) {
         struct eq_band *b = &s->band[i];
         eq_peak(b, eq_table[model].hz[i], band_db[i], 0.9f);
         b->x1 = b->x2 = b->y1 = b->y2 = 0.0f;         /* a new tuning starts clean */
+        /* A peaking filter whose gain is 0 dB is exactly an identity - b1 equals a1 and b2 equals a2 - so a
+         * band the player left alone can be skipped, and the state is reset the moment it is not. */
+        if (band_db[i] != 0.0f) s->active |= 1u << i;
     }
     s->vol = vol * 0.01f;
 }
@@ -69,7 +74,9 @@ static float eq_sample(struct eq_state *s, float x)
     float y = x;
     for (i = 0; i < EQ_BANDS; i++) {
         struct eq_band *b = &s->band[i];
-        float o = b->b0 * y + b->b1 * b->x1 + b->b2 * b->x2 - b->a1 * b->y1 - b->a2 * b->y2;
+        float o;
+        if (!(s->active & (1u << i))) continue;
+        o = b->b0 * y + b->b1 * b->x1 + b->b2 * b->x2 - b->a1 * b->y1 - b->a2 * b->y2;
         b->x2 = b->x1; b->x1 = y;
         b->y2 = b->y1; b->y1 = o;
         y = o;

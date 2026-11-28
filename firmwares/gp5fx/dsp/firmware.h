@@ -317,25 +317,32 @@ static void fw_param(uint32_t id, int32_t value)
  * what the DSP's instruction cache wants - interleaved, ten stages do not fit and the chain costs three times
  * what the same work costs stage by stage (measured: 0.9 M cycles a block interleaved against 0.35 M this
  * way, on the same settings). */
-static float chain_stage(unsigned stage, float x)
+static float blk[GP5_BLOCK];                  /* one block, processed a stage at a time */
+
+/* One stage over the whole block. The switch is here, outside the sample loop: dispatching per sample cost
+ * more than the small stages do (an EQ with every band at 0 dB still measured 24k cycles a block, most of it
+ * the call and the branch). */
+static void chain_block(unsigned stage, unsigned n)
 {
+    unsigned i;
     switch (stage) {
-    case 0:  return nr_on ? gate_sample(&gate, x) : x;
-    case 1:  return pre_on ? pre_sample(&pre, pre_model, x) : x;
-    case 2:  return dst_on ? drive_sample(&drive, dst_model, x, pv[GP5_P_DST_GAIN], pv[GP5_P_DST_TONE],
-                                          pv[GP5_P_DST_VOL], pv[GP5_P_DST_BLEND], pv[GP5_P_DST_BASS],
-                                          pv[GP5_P_DST_TREBLE]) : x;
-    case 3:  return amp_on ? amp_sample(&amp, amp_model, x, pv[GP5_P_AMP_GAIN], pv[GP5_P_AMP_VOL]) : x;
-    case 4:  return cab_on ? cab_sample(&cab, x) : x;
-    case 5:  return eq_on ? eq_sample(&eq, x) : x;
-    case 6:  return mod_on ? mod_sample(&mod, mod_model, x) : x;
-    case 7:  return dly_on ? dly_sample(&dly, dly_model, x, dl_buf, &dl_pos) : x;
-    case 8:  return rvb_on ? rev_sample(&rv, rvb_model, x, &rv_lines) : x;
-    default: return ns_on ? ns_sample(&ns, x) : x;
+    case 0: if (nr_on) for (i = 0; i < n; i++) blk[i] = gate_sample(&gate, blk[i]); break;
+    case 1: if (pre_on) for (i = 0; i < n; i++) blk[i] = pre_sample(&pre, pre_model, blk[i]); break;
+    case 2: if (dst_on) for (i = 0; i < n; i++)
+                blk[i] = drive_sample(&drive, dst_model, blk[i], pv[GP5_P_DST_GAIN], pv[GP5_P_DST_TONE],
+                                      pv[GP5_P_DST_VOL], pv[GP5_P_DST_BLEND], pv[GP5_P_DST_BASS],
+                                      pv[GP5_P_DST_TREBLE]);
+            break;
+    case 3: if (amp_on) for (i = 0; i < n; i++) blk[i] = amp_sample(&amp, amp_model, blk[i], pv[GP5_P_AMP_GAIN], pv[GP5_P_AMP_VOL]); break;
+    case 4: if (cab_on) for (i = 0; i < n; i++) blk[i] = cab_sample(&cab, blk[i]); break;
+    case 5: if (eq_on) for (i = 0; i < n; i++) blk[i] = eq_sample(&eq, blk[i]); break;
+    case 6: if (mod_on) for (i = 0; i < n; i++) blk[i] = mod_sample(&mod, mod_model, blk[i]); break;
+    case 7: if (dly_on) for (i = 0; i < n; i++) blk[i] = dly_sample(&dly, dly_model, blk[i], dl_buf, &dl_pos); break;
+    case 8: if (rvb_on) for (i = 0; i < n; i++) blk[i] = rev_sample(&rv, rvb_model, blk[i], &rv_lines); break;
+    default: if (ns_on) for (i = 0; i < n; i++) blk[i] = ns_sample(&ns, blk[i]); break;
     }
 }
 
-static float blk[GP5_BLOCK];                  /* one block, processed a stage at a time */
 static float live_in_pk, live_out_pk;         /* the live path's peak levels, for the self-test report */
 static unsigned live_blocks;
 static float in_dc_x, in_dc_y;                /* the converter offset blocker's state */
@@ -349,9 +356,10 @@ static uint32_t load_audio_max, load_retune_max, load_over, load_blocks, load_su
  * it runs each stage over the block (see fw_process). The result is the same - same functions, same order. */
 static float chain_sample(float x)
 {
-    unsigned st;
-    for (st = 0; st < 10u; st++) x = chain_stage(st, x);
-    return x;
+    blk[0] = x;
+    chain_block(0u, 1u); chain_block(1u, 1u); chain_block(2u, 1u); chain_block(3u, 1u); chain_block(4u, 1u);
+    chain_block(5u, 1u); chain_block(6u, 1u); chain_block(7u, 1u); chain_block(8u, 1u); chain_block(9u, 1u);
+    return blk[0];
 }
 
 static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
@@ -394,8 +402,7 @@ static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
         if (dly_on) act[n++] = 7u;
         if (rvb_on) act[n++] = 8u;
         if (ns_on) act[n++] = 9u;
-        for (k = 0; k < n; k++)
-            for (i = 0; i < GP5_BLOCK; i++) blk[i] = chain_stage(act[k], blk[i]);
+        for (k = 0; k < n; k++) chain_block(act[k], GP5_BLOCK);
     }
     for (i = 0; i < GP5_BLOCK; i++) {
         float x = blk[i];

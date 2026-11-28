@@ -171,6 +171,16 @@ The result on the same heavy preset: **263k of the 278k budget**, 661 blocks a s
 budget a heavier model choice (an oversampled drive at model 3 measured 287k on its own) can still push a
 block over, so trimming the reverb and the modulation further is the next piece of work.
 
+**The stage dispatch was the biggest cost of all.** With the chain already running as one loop per stage,
+an EQ whose every band sat at 0 dB still measured 24k cycles a block - more than the same EQ with its bands
+moved. The cause was dispatching *per sample*: a switch on the stage number plus a call, sixty-four times a
+block, for every stage. Moving the switch outside the sample loop (one switch per stage per block, the loop
+inside it) took the whole chain from **296k to 217k cycles** - from 107 % of the budget down to 78 %, and
+from hundreds of over-budget blocks to none. Two smaller things came with it: an EQ band at 0 dB is exactly
+an identity filter (b1 equals a1, b2 equals a2), so those bands are skipped outright, and a half-rate reverb
+tail was written and then removed again - it saved 18k but made the tail darker and the dispatch fix had
+already bought more headroom than it needed, so the full-rate tail stayed.
+
 **Denormals cost more than any algorithm here.** Two drive models measured 156k and 417k cycles a block
 against 34k for their neighbours - the same code, the same knob positions, only a different table row. The
 cause is that a filter whose coefficient decays slowly (a tone control at 500 Hz, for instance) leaves its
@@ -187,8 +197,9 @@ Two fixes, both in the platform's DSP start-up and the chain's input:
 **`tools/dsp_bench.py` makes the numbers repeatable.** The pedal keeps its settings between connections, and
 half a dozen ad hoc measurements this round were wrong because a previous experiment had left a slot on or a
 model selected. The tool turns every slot off, sets every model to 0 and the level knobs to 100, then
-measures. From that state: base 5k; gate 11k, input 16k, drive 33k, amp 32k, cabinet 14k, EQ 29k, mod 27k,
-delay 19k, reverb 60k, tone catch 11k; **whole chain 259k, 93 % of the budget**, with 7 of 1296 blocks over.
+measures. From that state: base 5k; gate 4k, input 39k, drive 9k, amp 23k, cabinet 14k, EQ 25k, mod 17k, delay 11k,
+reverb 28k, tone catch 3k; **whole chain 217k, 78 % of the budget, no over-budget block in 1381**. A
+preset with every slot on and the heaviest model in each measured 206k (74 %).
 
 **Cost per block** - and how it is measured, with a caveat. `tools/dsp_load.py` reads a report the firmware
 keeps itself (command `0x7F1C`): each block is timed with the core cycle counter, the audio blocks and the
