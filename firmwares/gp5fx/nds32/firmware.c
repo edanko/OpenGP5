@@ -12,6 +12,7 @@
 #include "gp5_firmware.h"
 #include "gp5_params.h"
 #include "gp5_ui.h"
+#include "dsp_link.h"
 #include "fonts/sans_12.h"
 #include "effect_maps.h"
 
@@ -145,6 +146,55 @@ static int model_of(const uint32_t *ids, int count, uint32_t id)
 
 /* The app picked an effect for a block (command 0x47). Blocks 2, 3 and 4 are the drive, amp and cab
  * slots; their effect ids are the catalogue's, so the model index is a table lookup. */
+/* The User IR slots: the response is a file ("ir0" .. "ir19") whose contents are float32 taps, and it goes to
+ * the DSP a few taps at a time because a link command carries sixteen bytes of arguments. */
+#define GP5_FX_FILES 0x58355047u                    /* "GP5X", the tag this firmware's files carry */
+static const uint8_t cab_ir_none[1] = { 0xFFu };
+
+static int cab_user_ir_load(unsigned slot)
+{
+    char name[8];
+    const uint8_t *file;
+    uint32_t len, taps, i;
+    uint8_t frame[2 + 2 + 3 + 12];                  /* cmd, length, slot, offset, count, taps */
+    uint8_t reply[4];
+    unsigned k, n = 0;
+    uint8_t status;
+
+    name[n++] = 'i'; name[n++] = 'r';
+    if (slot >= 10u) name[n++] = (char)('0' + slot / 10u);
+    name[n++] = (char)('0' + slot % 10u);
+    name[n] = 0;
+    file = gp5_file(GP5_FX_FILES, name, &len);
+    if (!file || len < 4u) return 0;
+    taps = len / 4u;
+    if (taps > 64u) taps = 64u;                     /* what the cabinet slot convolves */
+    /* The taps go over in chunks of three: a link frame carries a few bytes, and this path can carry a
+     * little more than the argument-only one. The DSP answers each command, so a lost frame is retried. */
+    for (i = 0; i < taps; i += 3u) {
+        unsigned cnt = taps - i < 3u ? taps - i : 3u;
+        unsigned tries;
+        frame[0] = 0x30u; frame[1] = 0x7Fu;
+        frame[2] = (uint8_t)(3u + 4u * cnt); frame[3] = 0u;
+        frame[4] = (uint8_t)slot; frame[5] = (uint8_t)i; frame[6] = (uint8_t)cnt;
+        for (k = 0; k < 4u * cnt; k++) frame[7 + k] = file[4u * i + k];
+        for (tries = 0; tries < 4u; tries++) {
+            unsigned got = dsp_link_raw(frame, 7u + 4u * cnt, reply, sizeof reply, 20u, &status);
+            if (got || status) break;                                  /* the DSP acked it */
+        }
+        {   /* the link needs a moment between frames: back-to-back raw frames lose their answer */
+            uint32_t until = gp5_ms() + 2u;
+            while ((int32_t)(gp5_ms() - until) < 0) {}
+        }
+    }
+    frame[0] = 0x31u; frame[1] = 0x7Fu; frame[2] = 1u; frame[3] = 0u; frame[4] = (uint8_t)slot;
+    for (k = 0; k < 4u; k++) {
+        unsigned got = dsp_link_raw(frame, 5u, reply, sizeof reply, 20u, &status);
+        if (got || status) break;
+    }
+    return 1;
+}
+
 int fw_app_effect(unsigned block, uint32_t effect_id)
 {
     int m;
@@ -174,9 +224,15 @@ int fw_app_effect(unsigned block, uint32_t effect_id)
         gp5_app_patch_effect(1u, effect_id);
         return 1;
     case 4:
-        m = model_of(cab_fxid, CAB_FXIDS, effect_id);
-        if (m < 0 || m >= CAB_MODELS) return 0;     /* the User IR slots have no model yet */
+        if ((effect_id >> 20) == 0xA1u) {           /* one of the twenty User IR slots */
+            if (!cab_user_ir_load(effect_id & 0xFFu)) return 0;   /* no response on the pedal: keep what plays */
+            gp5_app_patch_effect(2u, effect_id);
+            return 1;
+        }
+        m = model_of(cab_fxid, CAB_MODELS, effect_id);
+        if (m < 0 || m >= CAB_MODELS) return 0;
         gp5_param_set(GP5_P_CAB_MODEL, m);
+        dsp_link_send(0x7F31u, cab_ir_none, 1);     /* back to the models: drop the user response */
         gp5_app_patch_effect(2u, effect_id);
         return 1;
     case 5:

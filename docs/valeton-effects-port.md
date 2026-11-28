@@ -171,7 +171,22 @@ The result on the same heavy preset: **263k of the 278k budget**, 661 blocks a s
 budget a heavier model choice (an oversampled drive at model 3 measured 287k on its own) can still push a
 block over, so trimming the reverb and the modulation further is the next piece of work.
 
-**The twenty user-IR cabinets: the install path now exists.** The platform's file area could only be read from
+**The twenty user-IR cabinets work now, end to end.** The app selects a user-IR id in the cabinet block; the
+firmware reads that slot's response from the file area ("ir0" .. "ir19", float32 taps, up to 64), hands it to
+the DSP three taps at a time and convolves. Verified on the pedal through the app's own change-effect command:
+a two-tap difference kernel measures **+32.4 dB from 100 Hz to 4 kHz**, where the maths says +32.
+
+Three things had to line up, and two of them were not obvious:
+
+* the file area had to become writable from the link (see above), because the app's own IR upload format is
+  not in the captures;
+* the two link paths build a command frame *differently*: a raw frame carries a length field after the
+  command, an argument-only frame does not. The DSP reads its fields by the raw layout, so the loader sends
+  raw frames - and the DSP's answer for a frame it could not parse is what identified this;
+* back-to-back raw frames lose their answer. Two milliseconds between them - or a `gp5_log()` in the loop,
+  which is how the first working version accidentally got it - makes every frame arrive.
+
+**The twenty user-IR cabinets: the install path exists.** The platform's file area could only be read from
 the firmware's side; it can now be written too (`gp5_file_write`, three link commands, `tools/file_upload.py`),
 verified on the pedal by writing 300 bytes and reading them back identical. That was the missing half: a
 cabinet impulse response can now be put on the pedal without Launchpad. What remains is joining it to the
