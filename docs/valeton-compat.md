@@ -149,6 +149,18 @@ the twelve rounds of "the pedal never receives the connect request" were a conse
 being missing from the advertising descriptor chain, which the app (and every central that filters on the
 service identifier) needs before it will connect.
 
+**The app connects over BLE (round 53).** Pressing the app's own "Connect Device" button produced a connection -
+the pedal logged `connected (interval 12 x 1.25 ms)` at 498.6 s - and the app moved to its pedal screen, with its
+log showing the BLE-MIDI characteristic delivering the pedal's frames (`OnCharacteristicReceived`, service
+`03b80e5a-...`, characteristic `7772e5db-...`, 26 notifications in one session). So the transport, the
+characteristic subscription and the pedal-to-app direction all work.
+
+What the app's screen still shows is empty effect slots: the app is not getting the patch data it wants, so the
+application-level exchange over BLE is the next thing to look at. Two smaller notes: the pedal's first
+connection events report `0 rx` before data starts flowing, and the app's device list only takes a synthetic tap
+from `adb shell input` when the scan has finished (its scan button always does), which makes driving it from
+the harness unreliable.
+
 The app's own device list still does not take a synthetic tap from `adb shell input` (its scan button does), so
 the app's connect has to be triggered by hand on the phone.
 
