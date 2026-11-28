@@ -44,9 +44,26 @@ Turning the pedal's own knob shows up on the phone a moment later, and the remot
 
 ## Presets
 
-Sixteen presets, which is what the platform's 8 KB store holds one record each. Turn PARA to the preset row,
-click, pick one, click again; hold PARA at the menu to save the sound into the preset shown. The phone remote
-loads and saves them too, and can rename them.
+Sixteen slots, which is what the platform's store declares; about ten of them can be filled before the 4 KB
+store sector runs out (a preset record is roughly 350 bytes), so the ten that come with the pedal are the start
+of Valeton's own factory bank, imported by `tools/import_presets.py`:
+
+| # | name | amp | cabinet |
+|---|---|---|---|
+| 1 | GreatPedal | Rector Dual V | Dual 4x12 |
+| 2 | Neo Soul | Black Twin | Star 2x12 |
+| 3 | Star Night | Jazz Clean | Jazz 2x12 |
+| 4 | Power Lead | Powerengle Lead | Dizzy 4x12 |
+| 5 | Heavy Dist | Engle Saga 1 | Halen 4x12 |
+| 6 | Pure Clean | Voxy 30HW Norm | Jazz 2x12 |
+| 7 | Smooth LD | Soloist 100 Lead | Sol 4x12 |
+| 8 | Blues Man | Voxy 30HW TB | Voks 1x12 |
+| 9 | Big Jazz | Jazz Clean | Jazz 2x12 |
+| 10 | Solo Wah | Baseman Bright | BritGN 2x12 |
+
+`tools/import_presets.py` reads the vendor bank, maps each preset's effects onto the models here by name and its
+knob positions through the catalogue's ranges, and writes them into the pedal's slots over the link. Turn PARA to
+a preset row, click, pick one, click again; hold PARA at the menu to save the current sound into the slot shown.
 
 ## Checking it
 
