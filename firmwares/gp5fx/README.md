@@ -1,5 +1,10 @@
 # GP-5 FX
 
+**This is a reference chain, not Valeton's effects.** The overdrive, tone stack, cabinet, chorus, delay
+and reverb here are ordinary textbook designs, kept so the app, the parameters and the DSP link can be
+exercised end to end. Porting the real Valeton voice models is a separate, documented effort
+([docs/valeton-effects-port.md](../../docs/valeton-effects-port.md)).
+
 A guitar chain for the pedal, controlled from the Valeton app (or the screen, the knobs and MIDI):
 
     overdrive -> amp tone stack -> cabinet -> chorus -> delay -> reverb
