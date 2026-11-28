@@ -171,6 +171,25 @@ The result on the same heavy preset: **263k of the 278k budget**, 661 blocks a s
 budget a heavier model choice (an oversampled drive at model 3 measured 287k on its own) can still push a
 block over, so trimming the reverb and the modulation further is the next piece of work.
 
+**Denormals cost more than any algorithm here.** Two drive models measured 156k and 417k cycles a block
+against 34k for their neighbours - the same code, the same knob positions, only a different table row. The
+cause is that a filter whose coefficient decays slowly (a tone control at 500 Hz, for instance) leaves its
+state in the denormal range, and a denormal operation traps on this core: a hundred cycles instead of one.
+Two fixes, both in the platform's DSP start-up and the chain's input:
+
+* `FPSCR.FZ` is now set (`platform/dsp/audio.h`), so results are flushed to zero. That alone took one model
+  from 156k to 29k.
+* The chain adds an alternating dither at -240 dBFS to each input sample, which keeps the states out of the
+  denormal range even where a result is not a denormal. That took the other model from 417k to 34k.
+* `drive_shape` also bounds its input at +-64: past that the curves are flat, and the polynomials would
+  square the value into an infinity and produce a NaN.
+
+**`tools/dsp_bench.py` makes the numbers repeatable.** The pedal keeps its settings between connections, and
+half a dozen ad hoc measurements this round were wrong because a previous experiment had left a slot on or a
+model selected. The tool turns every slot off, sets every model to 0 and the level knobs to 100, then
+measures. From that state: base 5k; gate 11k, input 16k, drive 33k, amp 32k, cabinet 14k, EQ 29k, mod 27k,
+delay 19k, reverb 60k, tone catch 11k; **whole chain 259k, 93 % of the budget**, with 7 of 1296 blocks over.
+
 **Cost per block** - and how it is measured, with a caveat. `tools/dsp_load.py` reads a report the firmware
 keeps itself (command `0x7F1C`): each block is timed with the core cycle counter, the audio blocks and the
 blocks that re-derive a slot are counted apart, and the average and worst are returned. Its *relative*

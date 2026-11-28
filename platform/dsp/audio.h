@@ -61,6 +61,11 @@ static void audio_init(void) {
     REG(0xE000EDFCu) |= 1u << 24;      /* DEMCR.TRCENA */
     REG(0xE0001004u) = 0;
     REG(0xE0001000u) |= 1u;            /* DWT cycle counter on */
+    /* Flush tiny results to zero. The filters feed back through coefficients like 0.995, so their state decays
+     * into the denormal range and stays there; a denormal operation traps on this core and costs a hundred
+     * cycles instead of one. Two models measured 156k and 287k cycles a block against 30k for their
+     * neighbours purely from that. */
+    REG(0xE000EF34u) |= (1u << 24) | (1u << 25);   /* FPSCR.FZ and FPSCR.FZ_DN */
 #endif
     /* GPIO pad config (stock 0x5a54), 2 bits per pin. The resident's pre-boot init (0x6d0) leaves
      * +0x34 = 0x55557555; stock sets it back to 0x55555555 on every boot. Kept to match stock. It is

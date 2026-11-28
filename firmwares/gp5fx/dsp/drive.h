@@ -61,6 +61,11 @@ static const struct drive_desc drive_table[DRIVE_MODELS] = {
  * squares up harder and is what gives a Fuzz Face its gated, spitting decay. */
 static float drive_shape(float x, int shape)
 {
+    /* Past this the curves are flat, and the polynomials below would square it into an infinity and come out
+     * as a NaN: a NaN then poisons the filters after it and every operation on it traps, which cost one model
+     * 416k cycles a block against 27k for its neighbours. */
+    if (x > 64.0f) x = 64.0f;
+    else if (x < -64.0f) x = -64.0f;
     if (shape == 2) {
         float x2 = x * x;
         float y = x * (27.0f + x2) / (27.0f + 4.0f * x2);

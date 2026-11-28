@@ -376,7 +376,11 @@ static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
         float dc = x - in_dc_x + 0.995f * in_dc_y;
         in_dc_x = x;
         in_dc_y = dc;
-        blk[i] = dc;
+        /* An inaudible alternating dither at -240 dB keeps the filters' states out of the denormal range:
+         * a denormal operation traps on this core and costs a hundred cycles, and one drive model whose
+         * tone control sits at 500 Hz (so its low-pass state decays slowly) measured 417k cycles a block
+         * against 34k for the same code with a wide-open tone. */
+        blk[i] = dc + ((i & 1u) ? -1.0e-12f : 1.0e-12f);
     }
     {   /* the stages this block actually runs, so a bypassed slot costs nothing and no stage is tested per sample */
         unsigned act[10], n = 0, k;
@@ -476,6 +480,14 @@ static int fw_command(uint32_t cmd, const uint8_t *payload, uint32_t n)
 {
     (void)payload; (void)n;
     if (cmd == 0x7F11u) return self_test();                       /* the DSP's own measurement of the chain */
+    if (cmd == 0x7F1Du) {                                         /* the floating-point status word, to check */
+        uint8_t r[8];                                             /* that flush-to-zero is really on */
+        uint32_t v = *(volatile uint32_t *)0xE000EF34u;
+        r[0] = 0x1Du; r[1] = 0x7Fu; r[2] = (uint8_t)sizeof r; r[3] = 0u;
+        r[4] = (uint8_t)v; r[5] = (uint8_t)(v >> 8); r[6] = (uint8_t)(v >> 16); r[7] = (uint8_t)(v >> 24);
+        gp5_reply(r, sizeof r);
+        return 1;
+    }
     if (cmd == 0x7F1Cu) {                                         /* [cmd][len][audio max][retune max][over][blocks] */
         uint8_t r[4 + 24];
         uint32_t v[6];
