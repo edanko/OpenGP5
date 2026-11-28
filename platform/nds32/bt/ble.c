@@ -980,12 +980,18 @@ static void midi_in(const uint8_t *p, unsigned n)
 
 static void att(const uint8_t *p, unsigned len)
 {
-    uint8_t r[23];
+    uint8_t r[BLE_MTU];
+    static unsigned att_room = 22u;
     unsigned h, k = 0, s, e;
     if (!len) return;
     ble.att_rx++;
     plog(0x80, (uint32_t)p[0] << 16 | (len > 2 ? (uint32_t)(p[1] | p[2] << 8) : 0u));   /* debug: ATT in: opcode, handle */
     s = len >= 3u ? u16(p + 1) : 0; e = len >= 5u ? u16(p + 3) : 0;
+    {   /* the reply may fill the negotiated MTU (less the ATT opcode), not a fixed 23 bytes */
+        unsigned room = (ble.mtu > 3u ? ble.mtu - 1u : 22u);
+        if (room > sizeof r) room = sizeof r;
+        att_room = room;
+    }
     switch (p[0]) {
     case 0x02: {                                                /* exchange MTU: grant ours, keep the smaller */
         unsigned theirs = len >= 3u ? ((unsigned)p[1] | (unsigned)p[2] << 8) : 23u;
@@ -1000,7 +1006,7 @@ static void att(const uint8_t *p, unsigned len)
         for (h = s; h <= e && h <= H_LAST; h++) {
             unsigned f = attrs[h].uuid128 ? 2u : 1u;
             if (!fmt) fmt = f; else if (f != fmt) break;
-            if (k + 2u + (f == 1u ? 2u : 16u) > 23u) break;
+            if (k + 2u + (f == 1u ? 2u : 16u) > att_room) break;
             r[k++] = (uint8_t)h; r[k++] = 0;
             if (f == 1u) { r[k++] = (uint8_t)attrs[h].type; r[k++] = (uint8_t)(attrs[h].type >> 8); }
             else for (unsigned i = 0; i < 16u; i++) r[k++] = attrs[h].uuid128[i];
@@ -1015,7 +1021,7 @@ static void att(const uint8_t *p, unsigned len)
             if (!attrs[h].uuid128 && attrs[h].type == 0x2800 && attrs[h].len == len - 7u) {
                 unsigned i;
                 for (i = 0; i < attrs[h].len && attrs[h].val[i] == p[7 + i]; i++) { }
-                if (i == attrs[h].len && k + 4u <= 23u) { r[k++] = (uint8_t)h; r[k++] = 0; r[k++] = (uint8_t)group_end[h]; r[k++] = 0; }
+                if (i == attrs[h].len && k + 4u <= att_room) { r[k++] = (uint8_t)h; r[k++] = 0; r[k++] = (uint8_t)group_end[h]; r[k++] = 0; }
             }
         if (k == 1u) { att_err(p[0], (uint16_t)s, 0x0A); return; }
         l2cap_send(4, r, (uint8_t)k); return;
@@ -1031,7 +1037,7 @@ static void att(const uint8_t *p, unsigned len)
             if (n > (p[0] == 0x10 ? 16u : 19u)) n = p[0] == 0x10 ? 16u : 19u;
             size = 2u + (p[0] == 0x10 ? 2u : 0u) + n;
             if (!each) each = size; else if (size != each) break;
-            if (k + size > 23u) break;
+            if (k + size > att_room) break;
             r[k++] = (uint8_t)h; r[k++] = 0;
             if (p[0] == 0x10) { r[k++] = (uint8_t)group_end[h]; r[k++] = 0; }
             for (unsigned i = 0; i < n; i++) r[k++] = attrs[h].val[i];
@@ -1044,7 +1050,7 @@ static void att(const uint8_t *p, unsigned len)
         unsigned off = (p[0] == 0x0C && len >= 5u) ? u16(p + 3) : 0, n;
         if (!s || s > H_LAST) { att_err(p[0], (uint16_t)s, 0x01); return; }
         n = attrs[s].len > off ? attrs[s].len - off : 0;
-        if (n > 22u) n = 22u;
+        if (n > att_room) n = att_room;
         r[0] = (uint8_t)(p[0] + 1u);
         for (unsigned i = 0; i < n; i++) r[1 + i] = attrs[s].val[off + i];
         l2cap_send(4, r, (uint8_t)(1u + n)); return;
