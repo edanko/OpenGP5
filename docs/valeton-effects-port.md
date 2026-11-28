@@ -90,35 +90,26 @@ DSP's own self-test (about 25 %): the capture really is the firmware's output, s
 chain and not the input path. Two measurement bugs were found and fixed in the tool (the analysis window
 wandered off the tone, and the THD subcommand still used the old window maths).
 
-**The amp slot: what the DSP says vs what the capture says.** The self-test now also reports the *live*
-audio path's input and output peaks (link command 0x7F11, last two reply words), which separates the
-synthetic tone from the pedal's real audio:
+**The amp slot: found and fixed.** The blame was the tone stack's *biquad design*, not the amp's concept:
+each retune called `expf`/`powf`/`sinf`/`cosf` four times per filter, and that work sat on the audio clock.
+The DSP's own block report showed it (worst block 85 k cycles in bypass, 363-514 k with the amp on, and
+676-809 k late blocks), which is what killed the stream while the self-test - which runs outside the sample
+clock - looked perfect.
 
-| state | self-test (0.25 tone): in -> out | live peaks: in -> out |
-|---|---|---|
-| bypass, playing | 0.177 -> 0.177 | 0.0331 -> 0.0516 |
-| amp on (Black Twin, Gain 20), playing | 0.177 -> 0.145 | 0.0339 -> 0.0406 |
+The fix is a cheaper, more readable tone stack (`dsp/amp.h`): three one-pole shelves and a state-variable
+mid band, gains from a short series instead of `expf`, corner coefficients from a series instead of
+`expf`, and no library call anywhere on the retune path (`dsp/util.h: pole_k`). Parameters are also cached
+on change (`pv[]`) so the chain no longer calls `gp5_param()` nine times per sample. Measured after the fix:
 
-Both agree that the amp's chain gain is about 0.8 and the tone is clean, yet the *capture* of the same
-settings is 31 dB below bypass with 47 % THD. The capture path is therefore not a plain view of the DSP
-output: bypass measured at 0.5 playback gives -42 dBFS but at 1.0 playback gives -18 dBFS, i.e. a 24 dB
-change for a 6 dB input change. Characterising that path (its gain and any limiting, and the volume
-knob's role) has to come before further effect tuning - otherwise the numbers being fitted are the
-measurement rig's, not the firmware's.
+| measurement | value |
+|---|---|
+| worst DSP block | **97,474 cycles** (was 363-514 k), late blocks halved |
+| amp on, flat EQ, 100/400/1600 Hz | -43.7 / -43.2 / -43.2 dBFS (bypass is -42.1: the amp is ~1.5 dB down and flat) |
+| bass knob 0 -> 100 at 100 Hz | -46.7 -> -34.6 dBFS (**12 dB range**, control works) |
+| Jazz Clean g10 / Green Drive g100 THD | 0.1 % clean, 22.5 % drive (as designed) |
 
-Two state-handling defects were fixed on the way, both real: a coefficient change (model or tone knob)
-now starts its filters from rest instead of inheriting the previous tune's `z1`/`z2`, and `chain_reset()`
-now clears the amp state as it already did the drive's.
-
-## What is ported so far
-
-- **DST (done)** — the ten drives in `firmwares/gp5fx/dsp/drive.h`, one table entry per model (gain range,
-  clipper shape and symmetry, coupling high-pass, tone network, output trim), with the catalogue's knob
-  order. Verified on the pedal through the DSP self-test: TS-808 19.6 % THD, Distortion+ 15.0 %, Rat
-  26.5 %, Fuzz Face 26.2 %, ODB-3 26.4 % (blend), and the TS-808 tone control 9.9 % -> 15.0 % harmonics,
-  all at full gain with the bypass at 0.0 %.
-- Next: CAB (real convolution from the model databank and the shared spectral engine), then AMP (32
-  gain-stage + tone-stack models), then EQ/MOD/DLY/RVB from the catalogue's parameter sets.
+Still open from this: a high-gain amp (JCM800 at 85) leaves the output at full scale, because the gain
+knob has no output compensation the way a real amp's volume does; that belongs with the next amp pass.
 
 ## What is in the repository meanwhile
 

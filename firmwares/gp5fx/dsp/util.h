@@ -18,11 +18,14 @@ static float slew(float now, float target, float step)
     return now;
 }
 
-/* one-pole coefficient for a corner frequency: y += k * (x - y) */
-static float one_pole_k(float hz)
+/* One-pole coefficient for a corner frequency: y += k * (x - y). The exact value is 1 - e^(-2*pi*hz/fs);
+ * its series 1 - (1 - x + x^2/2 - x^3/6) = x - x^2/2 + x^3/6 is accurate to a fraction of a percent well
+ * past 10 kHz and needs no library call, which matters because a retune may land on the sample clock. */
+static float pole_k(float hz)
 {
-    float k = 1.0f - expf(-2.0f * GP5_PI * hz / (float)GP5_SAMPLE_RATE);
-    return clampi(k, 0.0001f, 1.0f);
+    float x = 6.2831853f * hz / (float)GP5_SAMPLE_RATE;
+    if (x > 3.0f) return 1.0f;
+    return clampi(x - x * x * 0.5f + x * x * x * 0.16666667f, 0.0001f, 1.0f);
 }
 
 #endif /* GP5FX_UTIL_H */

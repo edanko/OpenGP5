@@ -11,7 +11,7 @@
 #ifndef GP5FX_AMP_H
 #define GP5FX_AMP_H
 
-#include "eq.h"
+#include "util.h"
 
 enum amp_family { AMP_FENDER = 0, AMP_MARSHALL, AMP_VOX, AMP_MODERN, AMP_ORANGE, AMP_BASS, AMP_CLEAN, AMP_FAMILIES };
 
@@ -75,12 +75,25 @@ static const struct amp_desc amp_table[] = {
 
 #define AMP_MODELS ((int)(sizeof amp_table / sizeof amp_table[0]))
 
+/* The tone stack as three one-pole shelves and a state-variable mid band: a handful of multiplies per
+ * sample and no library calls at all, so a retune costs almost nothing and the audio clock never sees a
+ * coefficient design. The family fixes the corners; the knobs are plain gains around unity. */
 struct amp_state {
-    biquad bass, mid, treble, pres;
-    float bright_lp, bright_k;
-    float dc_in, dc_out;
+    float bass_lp, treble_lp, pres_lp;               /* the shelves' low-pass states          */
+    float bass_k, treble_k, pres_k;                  /* their corner coefficients             */
+    float bass_g, treble_g, pres_g, mid_g;           /* the knobs as gains                    */
+    float mid_f, mid_damp, mid_low, mid_band;        /* the mid band's state-variable filter  */
+    float bright_lp, bright_k;                       /* the bright cap's high-pass            */
     int   bright_on;
+    float dc_in, dc_out;                             /* DC blocker after the input clipper    */
 };
+
+/* 10^(db/20) from its series: the tone knobs only need a few percent, and this has no library call */
+static float amp_gain(float db)
+{
+    float x = db * 0.11512925f;
+    return 1.0f + x * (1.0f + x * (0.5f + x * (0.16666667f + x * 0.04166667f)));
+}
 
 static void amp_configure(struct amp_state *s, int model, float bass, float mid, float treble,
                           float pres, float bright)
@@ -88,19 +101,21 @@ static void amp_configure(struct amp_state *s, int model, float bass, float mid,
     const struct amp_desc *d = &amp_table[model];
     const struct amp_stack *st = &amp_stacks[d->family];
 
-    eq_low_shelf(&s->bass, (bass - 50.0f) * 0.24f, st->bass_hz);
-    eq_peak(&s->mid, (mid - 50.0f) * 0.24f, st->mid_hz, st->mid_q);
-    eq_high_shelf(&s->treble, (treble - 50.0f) * 0.24f, st->treble_hz);
-    eq_high_shelf(&s->pres, (pres - 50.0f) * 0.18f, 5000.0f);
+    s->bass_k = pole_k(st->bass_hz);
+    s->treble_k = pole_k(st->treble_hz);
+    s->pres_k = pole_k(5000.0f);
+    s->bass_g = amp_gain((bass - 50.0f) * 0.24f);
+    s->treble_g = amp_gain((treble - 50.0f) * 0.24f);
+    s->pres_g = amp_gain((pres - 50.0f) * 0.18f);
+    s->mid_g = amp_gain((mid - 50.0f) * 0.24f) - 1.0f;
+    s->mid_f = clampi(6.2831853f * st->mid_hz / (float)GP5_SAMPLE_RATE, 0.001f, 1.0f);
+    s->mid_damp = clampi(1.0f / st->mid_q, 0.2f, 2.0f);
     s->bright_on = bright > 0.5f;
-    s->bright_k = one_pole_k(1200.0f);
-    /* A coefficient change under a running signal must not inherit the old settings' state: a biquad
-     * whose coefficients no longer match its z1/z2 rings, and that ringing is what turned the amp's
-     * live output into broadband noise. Clearing here makes every retune start from rest. */
-    s->bass.z1 = s->bass.z2 = 0.0f;
-    s->mid.z1 = s->mid.z2 = 0.0f;
-    s->treble.z1 = s->treble.z2 = 0.0f;
-    s->pres.z1 = s->pres.z2 = 0.0f;
+    s->bright_k = pole_k(1200.0f);
+
+    /* a retune starts from rest: new coefficients must not inherit the previous tune's state */
+    s->bass_lp = s->treble_lp = s->pres_lp = 0.0f;
+    s->mid_low = s->mid_band = 0.0f;
     s->bright_lp = 0.0f;
     s->dc_in = s->dc_out = 0.0f;
 }
@@ -124,22 +139,32 @@ static float amp_sample(struct amp_state *s, int model, float x, float gain, flo
 {
     const struct amp_desc *d = &amp_table[model];
     float g = d->gain_lo + (d->gain_hi - d->gain_lo) * (gain * gain * 0.0001f);
-    float y;
+    float hp, y;
 
     x *= g;
     s->bright_lp += s->bright_k * (x - s->bright_lp);
-    if (s->bright_on) x += (x - s->bright_lp) * 0.6f;         /* the bright cap's treble lift */
+    if (s->bright_on) x += (x - s->bright_lp) * 0.6f;          /* the bright cap's treble lift */
 
     y = amp_clip(x * 0.5f, d->clip);
-    s->dc_out = y - s->dc_in + 0.995f * s->dc_out;
+    s->dc_out = y - s->dc_in + 0.995f * s->dc_out;             /* bias would leave DC */
     s->dc_in = y;
+    y = s->dc_out;
 
-    y = bq(&s->bass, y);
-    y = bq(&s->mid, y);
-    y = bq(&s->treble, y);
-    y = bq(&s->pres, y);
+    s->bass_lp += s->bass_k * (y - s->bass_lp);                /* bass shelf   */
+    y += (s->bass_g - 1.0f) * s->bass_lp;
 
-    y = amp_clip(y * 1.2f, d->clip == 0 ? 0 : 1) * 0.85f;     /* the power stage's own squashing */
+    hp = y - s->mid_low - s->mid_damp * s->mid_band;           /* mid band     */
+    s->mid_band += s->mid_f * hp;
+    s->mid_low += s->mid_f * s->mid_band;
+    y += s->mid_g * s->mid_band;
+
+    s->treble_lp += s->treble_k * (y - s->treble_lp);          /* treble shelf */
+    y += (s->treble_g - 1.0f) * (y - s->treble_lp);
+
+    s->pres_lp += s->pres_k * (y - s->pres_lp);                /* presence     */
+    y += (s->pres_g - 1.0f) * (y - s->pres_lp);
+
+    y = amp_clip(y * 1.2f, d->clip == 0 ? 0 : 1) * 0.85f;      /* the power stage's own squashing */
     return y * d->out_trim * (vol * 0.01f);
 }
 

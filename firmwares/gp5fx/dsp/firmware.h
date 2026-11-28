@@ -9,7 +9,6 @@
  * chain uses a small part of that.
  */
 #include "util.h"
-#include "eq.h"
 #include "drive.h"
 #include "amp.h"
 
@@ -41,6 +40,19 @@ static void drive_setup(void)
 static struct amp_state amp;
 static unsigned amp_on = 1;
 static int amp_model = 0;
+
+/* A parameter write arrives from the link's handler, i.e. on top of the audio callback, and the filter
+ * design is far more work than one block's deadline allows. The handler only stores the value and raises a
+ * flag; the block boundary does the maths once, off the sample clock. The chain reads the stored values
+ * instead of calling gp5_param() per sample. */
+static unsigned dst_retune, amp_retune;
+static float pv[GP5_NPARAMS];
+
+static void params_cache(void)
+{
+    unsigned i;
+    for (i = 0; i < GP5_NPARAMS; i++) pv[i] = (float)gp5_param(i);
+}
 
 /* the amp's tone stack and gains are precomputed; call when the model or a knob changes */
 static void amp_setup(void)
@@ -170,8 +182,8 @@ static void set_rates(void)
 {
     float sms = SLEW_MS * 0.001f * SR;                         /* samples in the glide */
 
-    cab_lp_k = 1.0f - expf(-2.0f * GP5_PI * 4200.0f / SR);
-    cab_hp_k = 1.0f - expf(-2.0f * GP5_PI * 70.0f / SR);
+    cab_lp_k = pole_k(4200.0f);
+    cab_hp_k = pole_k(70.0f);
 
     ch_inc = (float)gp5_param(GP5_P_CH_RATE) * 0.01f / SR;
     ch_depth = (float)gp5_param(GP5_P_CH_DEPTH) * 0.01f;
@@ -221,11 +233,13 @@ static void chain_reset(void)                                   /* clear every f
 
 static void fw_init(void)
 {
+    params_cache();
     chain_reset();
     dst_on = (unsigned)gp5_param(GP5_P_DST_ON);
     drive_setup();
     amp_setup();
     set_rates();
+    dst_retune = amp_retune = 0;
 
     dl_len_now = dl_len_target; dl_fb_now = dl_fb_target;
     dl_mix_now = dl_mix_target; rv_mix_now = rv_mix_target; ch_mix_now = ch_mix_target;
@@ -233,13 +247,13 @@ static void fw_init(void)
 
 static void fw_param(uint32_t id, int32_t value)
 {
-    (void)value;
+    if (id < GP5_NPARAMS) pv[id] = (float)value;
     if (id == GP5_P_AMP_ON) amp_on = (unsigned)gp5_param(GP5_P_AMP_ON);
     else if (id == GP5_P_AMP_MODEL || id == GP5_P_AMP_BASS || id == GP5_P_AMP_MID ||
-             id == GP5_P_AMP_TREBLE || id == GP5_P_AMP_PRES || id == GP5_P_AMP_BRIGHT) amp_setup();
+             id == GP5_P_AMP_TREBLE || id == GP5_P_AMP_PRES || id == GP5_P_AMP_BRIGHT) amp_retune = 1;
     else set_rates();
     if (id == GP5_P_DST_ON) dst_on = (unsigned)gp5_param(GP5_P_DST_ON);
-    else if (id == GP5_P_DST_MODEL || id == GP5_P_DST_TONE) drive_setup();
+    else if (id == GP5_P_DST_MODEL || id == GP5_P_DST_TONE) dst_retune = 1;
 }
 
 /* one sample through the whole chain (fw_process and the self-test below share it) */
@@ -249,14 +263,12 @@ static float chain_sample(float x)
 
 
     if (dst_on)
-        x = drive_sample(&drive, dst_model, x,
-                         (float)gp5_param(GP5_P_DST_GAIN), (float)gp5_param(GP5_P_DST_TONE),
-                         (float)gp5_param(GP5_P_DST_VOL), (float)gp5_param(GP5_P_DST_BLEND),
-                         (float)gp5_param(GP5_P_DST_BASS), (float)gp5_param(GP5_P_DST_TREBLE));
+        x = drive_sample(&drive, dst_model, x, pv[GP5_P_DST_GAIN], pv[GP5_P_DST_TONE], pv[GP5_P_DST_VOL],
+                         pv[GP5_P_DST_BLEND], pv[GP5_P_DST_BASS], pv[GP5_P_DST_TREBLE]);
 
     if (amp_on)
-        x = amp_sample(&amp, amp_model, x, (float)gp5_param(GP5_P_AMP_GAIN), (float)gp5_param(GP5_P_AMP_VOL));
-    if (gp5_param(GP5_P_CAB_ON)) x = cab_process(x);
+        x = amp_sample(&amp, amp_model, x, pv[GP5_P_AMP_GAIN], pv[GP5_P_AMP_VOL]);
+    if (pv[GP5_P_CAB_ON] > 0.5f) x = cab_process(x);
 
     ch_mix_now = slew(ch_mix_now, ch_mix_target, ch_mix_step);
     wet = chorus_process(x);
@@ -284,6 +296,9 @@ static unsigned live_blocks;
 static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
 {
     unsigned i;
+
+    if (dst_retune) { drive_setup(); dst_retune = 0; }            /* off the sample clock, once per change */
+    if (amp_retune) { amp_setup(); amp_retune = 0; }
     for (i = 0; i < GP5_BLOCK; i++) {
         float x = (float)in[i] / GP5_FULL_SCALE;
         float y = chain_sample(x);

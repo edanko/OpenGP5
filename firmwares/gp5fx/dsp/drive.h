@@ -95,10 +95,11 @@ static void drive_configure(struct drive_state *s, int model, float tone)
 {
     const struct drive_desc *d = &drive_table[model];
     float t = d->tone_invert ? 1.0f - tone * 0.01f : tone * 0.01f;
-    s->in_hp_k = one_pole_k(d->in_hp_hz);
-    s->tone_k = one_pole_k(expf(logf(d->tone_lo_hz) + (logf(d->tone_hi_hz) - logf(d->tone_lo_hz)) * t));
-    s->bass_k = one_pole_k(120.0f);
-    s->treble_k = one_pole_k(3200.0f);
+    t = t * t * (3.0f - 2.0f * t);                               /* a gentle taper, so the knob has feel */
+    s->in_hp_k = pole_k(d->in_hp_hz);
+    s->tone_k = pole_k(d->tone_lo_hz + (d->tone_hi_hz - d->tone_lo_hz) * t);
+    s->bass_k = pole_k(120.0f);
+    s->treble_k = pole_k(3200.0f);
     /* the same rule as the amp: new coefficients start from rest, never from the old tune's state */
     s->in_lp = s->tone_lp = s->dc_in = s->dc_out = 0.0f;
     s->bass_lp = s->treble_lp = 0.0f;
