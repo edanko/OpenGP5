@@ -83,10 +83,25 @@ static const int8_t dly_app_map[10][8] = {
     /* Ping Pong        */ {              GP5_P_DLY_MIX,             GP5_P_DLY_TIME,               GP5_P_DLY_FB,            GP5_P_DLY_TRAIL,                         -1,                         -1,                         -1,                         -1 },
 };
 
+/* block 8: RVB, 10 models */
+static const int8_t rvb_app_map[10][8] = {
+    /* Studio           */ {              GP5_P_RVB_MIX,            GP5_P_RVB_DECAY,             GP5_P_RVB_DAMP,            GP5_P_RVB_TRAIL,                         -1,                         -1,                         -1,                         -1 },
+    /* Room             */ {              GP5_P_RVB_MIX,            GP5_P_RVB_DECAY,            GP5_P_RVB_TRAIL,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Hall             */ {              GP5_P_RVB_MIX,            GP5_P_RVB_DECAY,            GP5_P_RVB_TRAIL,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Church           */ {              GP5_P_RVB_MIX,            GP5_P_RVB_DECAY,            GP5_P_RVB_TRAIL,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Large Plate      */ {              GP5_P_RVB_MIX,            GP5_P_RVB_DECAY,            GP5_P_RVB_TRAIL,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Small Plate      */ {              GP5_P_RVB_MIX,            GP5_P_RVB_DECAY,             GP5_P_RVB_DAMP,            GP5_P_RVB_TRAIL,                         -1,                         -1,                         -1,                         -1 },
+    /* Spring           */ {              GP5_P_RVB_MIX,            GP5_P_RVB_DECAY,            GP5_P_RVB_TRAIL,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Northstar        */ {              GP5_P_RVB_MIX,            GP5_P_RVB_DECAY,            GP5_P_RVB_TRAIL,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Oceandeep        */ {              GP5_P_RVB_MIX,            GP5_P_RVB_DECAY,            GP5_P_RVB_TRAIL,                         -1,                         -1,                         -1,                         -1,                         -1 },
+    /* Cloud            */ {              GP5_P_RVB_MIX,            GP5_P_RVB_DECAY,             GP5_P_RVB_DAMP,              GP5_P_RVB_MOD,            GP5_P_RVB_TRAIL,                         -1,                         -1,                         -1 },
+};
+
 #define DST_MODELS 10
 #define AMP_MODELS 32
 #define MOD_MODELS 11
 #define DLY_MODELS 10
+#define RVB_MODELS 10
 
 static const uint32_t dst_fxid[10] = {
     0x03000000u, 0x03000002u, 0x03000006u, 0x0300002Au, 0x03000029u, 0x03000030u, 0x0300002Bu, 0x03000022u, 0x03000024u, 0x03000040u
@@ -109,6 +124,10 @@ static const uint32_t mod_fxid[11] = {
 
 static const uint32_t dly_fxid[10] = {
     0x0B000000u, 0x0B000001u, 0x0B000005u, 0x0B00000Du, 0x0B000002u, 0x0B00000Bu, 0x0B000013u, 0x0B000009u, 0x0B000006u, 0x0B000004u
+};
+
+static const uint32_t rvb_fxid[10] = {
+    0x0C00000Bu, 0x0C000000u, 0x0C000001u, 0x0C000002u, 0x0C000010u, 0x0C00000Fu, 0x0C000004u, 0x0C000006u, 0x0C000007u, 0x0C000015u
 };
 
 

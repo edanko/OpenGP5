@@ -43,7 +43,12 @@ DLY_MAP = {
     "r-mix": "GP5_P_DLY_RMIX", "freq": "GP5_P_DLY_FREQ", "s-depth": "GP5_P_DLY_SDEPTH",
     "s-rate": "GP5_P_DLY_SRATE",
 }
-SLOTS = {"DST": (2, 6, NAME_MAP), "AMP": (3, 8, AMP_MAP), "MOD": (6, 8, MOD_MAP), "DLY": (7, 8, DLY_MAP)}
+RVB_MAP = {
+    "mix": "GP5_P_RVB_MIX", "decay": "GP5_P_RVB_DECAY", "damp": "GP5_P_RVB_DAMP",
+    "trail": "GP5_P_RVB_TRAIL", "mod": "GP5_P_RVB_MOD",
+}
+SLOTS = {"DST": (2, 6, NAME_MAP), "AMP": (3, 8, AMP_MAP), "MOD": (6, 8, MOD_MAP), "DLY": (7, 8, DLY_MAP),
+         "RVB": (8, 8, RVB_MAP)}
 
 
 def slot_effects(cat, slot):
@@ -83,9 +88,10 @@ def main():
     out.append(f"#define AMP_MODELS {counts['AMP']}")
     out.append(f"#define MOD_MODELS {counts['MOD']}")
     out.append(f"#define DLY_MODELS {counts['DLY']}")
+    out.append(f"#define RVB_MODELS {counts['RVB']}")
     out.append("")
     # the effect ids the app sends with "change effect in block" (0x47), one per model in the same order
-    for slot, ident in (("DST", "dst_fxid"), ("AMP", "amp_fxid"), ("CAB", "cab_fxid"), ("MOD", "mod_fxid"), ("DLY", "dly_fxid")):
+    for slot, ident in (("DST", "dst_fxid"), ("AMP", "amp_fxid"), ("CAB", "cab_fxid"), ("MOD", "mod_fxid"), ("DLY", "dly_fxid"), ("RVB", "rvb_fxid")):
         ids = [e["fxid"] for e in slot_effects(cat, slot)]
         out.append(f"static const uint32_t {ident}[{len(ids)}] = {{")
         out.append("    " + ", ".join(f"0x{i:08X}u" for i in ids))

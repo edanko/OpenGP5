@@ -14,6 +14,7 @@
 #include "cab.h"
 #include "mod.h"
 #include "dly.h"
+#include "rev.h"
 
 #define SR            ((float)GP5_SAMPLE_RATE)
 #define AMP_CLIP      0.9999f                  /* the chain works in -1 .. 1 and clips at the end */
@@ -128,65 +129,43 @@ static void dly_setup(void)
                   (float)gp5_param(GP5_P_DLY_TRAIL));
 }
 
-/* ------------------------------------------------------------------------------------ reverb (Freeverb) */
+/* ------------------------------------------------------------------------------------ RVB: the reverb slot */
 
-#define RV_C1 1116
-#define RV_C2 1188
-#define RV_C3 1277
-#define RV_C4 1356
-#define RV_A1 556
-#define RV_A2 441
+#define RV_COMB_LINE RV_COMB_MAX
+#define RV_AP_LINE   RV_AP_MAX
+#define RV_PRE_LINE  RV_PRE_MAX
 
-static int16_t rv_c1[RV_C1] GP5_LARGE, rv_c2[RV_C2] GP5_LARGE, rv_c3[RV_C3] GP5_LARGE, rv_c4[RV_C4] GP5_LARGE;
-static int16_t rv_a1[RV_A1] GP5_LARGE, rv_a2[RV_A2] GP5_LARGE;
-static unsigned rv_p1, rv_p2, rv_p3, rv_p4, rv_pa, rv_pb;
-static float rv_fb1, rv_fb2, rv_fb3, rv_fb4, rv_store1, rv_store2, rv_store3, rv_store4;
+static int16_t rv_comb_buf[4][RV_COMB_LINE] GP5_LARGE;
+static int16_t rv_ap_buf[2][RV_AP_LINE] GP5_LARGE;
+static int16_t rv_pre_buf[RV_PRE_LINE] GP5_LARGE;
+static struct rev_lines rv_lines = {
+    { rv_comb_buf[0], rv_comb_buf[1], rv_comb_buf[2], rv_comb_buf[3] },
+    { rv_ap_buf[0], rv_ap_buf[1] },
+    rv_pre_buf,
+};
 
-static float rv_comb(int16_t *buf, unsigned n, unsigned *p, float in, float fb, float *store)
+static struct rev_state rv;
+static unsigned rvb_on = 1;
+static int rvb_model = 0;
+static unsigned rvb_retune;
+
+static void rev_setup(void)
 {
-    float out = (float)buf[*p] * (1.0f / 32768.0f);
-    *store = out * 0.75f + *store * 0.25f;                      /* damping: the tail loses highs */
-    buf[*p] = (int16_t)(clampi(in + *store * fb, -1.0f, 1.0f) * 32767.0f);
-    if (++(*p) >= n) *p = 0;
-    return out;
-}
-
-static float rv_allpass(int16_t *buf, unsigned n, unsigned *p, float in, float g)
-{
-    float out = (float)buf[*p] * (1.0f / 32768.0f);
-    buf[*p] = (int16_t)(clampi(in + out * g, -1.0f, 1.0f) * 32767.0f);
-    if (++(*p) >= n) *p = 0;
-    return out - in;
-}
-
-static float reverb_process(float x)
-{
-    float y = rv_comb(rv_c1, RV_C1, &rv_p1, x, rv_fb1, &rv_store1)
-            + rv_comb(rv_c2, RV_C2, &rv_p2, x, rv_fb2, &rv_store2)
-            + rv_comb(rv_c3, RV_C3, &rv_p3, x, rv_fb3, &rv_store3)
-            + rv_comb(rv_c4, RV_C4, &rv_p4, x, rv_fb4, &rv_store4);
-    y *= 0.25f;
-    y = rv_allpass(rv_a1, RV_A1, &rv_pa, y, 0.5f);
-    y = rv_allpass(rv_a2, RV_A2, &rv_pb, y, 0.5f);
-    return y;
+    int m = (int)gp5_param(GP5_P_RVB_MODEL);
+    if (m < 0) m = 0;
+    if (m >= RVB_MODELS) m = RVB_MODELS - 1;
+    rvb_model = m;
+    rev_configure(&rv, rvb_model, (float)gp5_param(GP5_P_RVB_MIX), (float)gp5_param(GP5_P_RVB_DECAY),
+                  (float)gp5_param(GP5_P_RVB_DAMP), (float)gp5_param(GP5_P_RVB_PREDLY),
+                  (float)gp5_param(GP5_P_RVB_MOD), (float)gp5_param(GP5_P_RVB_TRAIL));
 }
 
 /* ------------------------------------------------------------------------------------ settings */
-
-static float rv_mix_now, rv_mix_target, rv_mix_step;
-
 static void set_rates(void)
 {
     float sms = SLEW_MS * 0.001f * SR;                         /* samples in the glide */
 
-    {
-        float s = 0.70f + (float)gp5_param(GP5_P_RV_SIZE) * 0.0025f;             /* 0.70 .. 0.95 */
-        rv_fb1 = s; rv_fb2 = s + 0.015f; rv_fb3 = s + 0.031f; rv_fb4 = s + 0.047f;
-        if (rv_fb4 > 0.97f) rv_fb4 = 0.97f;
-    }
-    rv_mix_target = (float)gp5_param(GP5_P_RV_MIX) * 0.01f;
-    rv_mix_step = fabsf(rv_mix_target - rv_mix_now) / sms;
-    if (rv_mix_step < 0.00001f) rv_mix_step = 0.00001f;
+    (void)sms;                                                 /* the slots keep their own settings */
 }
 
 /* ------------------------------------------------------------------------------------ platform entry points */
@@ -197,17 +176,14 @@ static void chain_reset(void)                                   /* clear every f
     mod = (struct mod_state){ 0 };
     for (i = 0; i < DL_BUF; i++) dl_buf[i] = 0;
     dly = (struct dly_state){ 0 };
-    for (i = 0; i < RV_C1; i++) rv_c1[i] = 0;
-    for (i = 0; i < RV_C2; i++) rv_c2[i] = 0;
-    for (i = 0; i < RV_C3; i++) rv_c3[i] = 0;
-    for (i = 0; i < RV_C4; i++) rv_c4[i] = 0;
-    for (i = 0; i < RV_A1; i++) rv_a1[i] = 0;
-    for (i = 0; i < RV_A2; i++) rv_a2[i] = 0;
+    for (i = 0; i < RV_COMB_LINE; i++) { rv_comb_buf[0][i] = rv_comb_buf[1][i] = 0; rv_comb_buf[2][i] = rv_comb_buf[3][i] = 0; }
+    for (i = 0; i < RV_AP_LINE; i++) { rv_ap_buf[0][i] = rv_ap_buf[1][i] = 0; }
+    for (i = 0; i < RV_PRE_LINE; i++) rv_pre_buf[i] = 0;
+    rv = (struct rev_state){ 0 };
     drive = (struct drive_state){ 0 };
     amp = (struct amp_state){ 0 };
     cab = (struct cab_state){ 0 };
-    rv_store1 = rv_store2 = rv_store3 = rv_store4 = 0.0f;
-    dl_pos = rv_p1 = rv_p2 = rv_p3 = rv_p4 = rv_pa = rv_pb = 0;
+    dl_pos = 0;
 }
 
 static void fw_init(void)
@@ -220,10 +196,10 @@ static void fw_init(void)
     cab_setup();
     mod_setup();
     dly_setup();
+    rev_setup();
     set_rates();
-    dst_retune = amp_retune = cab_retune = mod_retune = dly_retune = 0;
+    dst_retune = amp_retune = cab_retune = mod_retune = dly_retune = rvb_retune = 0;
 
-    rv_mix_now = rv_mix_target;
 }
 
 static void fw_param(uint32_t id, int32_t value)
@@ -237,6 +213,10 @@ static void fw_param(uint32_t id, int32_t value)
     else if (id == GP5_P_DST_MODEL || id == GP5_P_DST_TONE) dst_retune = 1;
     if (id == GP5_P_CAB_ON) cab_on = (unsigned)gp5_param(GP5_P_CAB_ON);
     else if (id == GP5_P_CAB_MODEL || id == GP5_P_CAB_VOL) cab_retune = 1;
+    if (id == GP5_P_RVB_ON) rvb_on = (unsigned)gp5_param(GP5_P_RVB_ON);
+    else if (id == GP5_P_RVB_MODEL || id == GP5_P_RVB_MIX || id == GP5_P_RVB_DECAY ||
+             id == GP5_P_RVB_DAMP || id == GP5_P_RVB_PREDLY || id == GP5_P_RVB_MOD ||
+             id == GP5_P_RVB_TRAIL) rvb_retune = 1;
     if (id == GP5_P_DLY_ON) dly_on = (unsigned)gp5_param(GP5_P_DLY_ON);
     else if (id == GP5_P_DLY_MODEL || id == GP5_P_DLY_MIX || id == GP5_P_DLY_TIME ||
              id == GP5_P_DLY_FB || id == GP5_P_DLY_TONE || id == GP5_P_DLY_RMIX ||
@@ -251,8 +231,15 @@ static void fw_param(uint32_t id, int32_t value)
 /* one sample through the whole chain (fw_process and the self-test below share it) */
 static float chain_sample(float x)
 {
-    float wet, y;
+    static float in_dc_x, in_dc_y;
+    float y;
 
+    {   /* the converter's own offset would otherwise be amplified by every high-gain stage after it */
+        float dc = x - in_dc_x + 0.995f * in_dc_y;
+        in_dc_x = x;
+        in_dc_y = dc;
+        x = dc;
+    }
 
     if (dst_on)
         x = drive_sample(&drive, dst_model, x, pv[GP5_P_DST_GAIN], pv[GP5_P_DST_TONE], pv[GP5_P_DST_VOL],
@@ -266,9 +253,7 @@ static float chain_sample(float x)
 
     if (dly_on) x = dly_sample(&dly, dly_model, x, dl_buf, &dl_pos);
 
-    rv_mix_now = slew(rv_mix_now, rv_mix_target, rv_mix_step);
-    wet = reverb_process(x);
-    x += wet * rv_mix_now;
+    if (rvb_on) x = rev_sample(&rv, rvb_model, x, &rv_lines);
 
     y = clampi(x, -AMP_CLIP, AMP_CLIP);
     return y;
@@ -288,6 +273,7 @@ static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
     if (cab_retune) { cab_setup(); cab_retune = 0; }
     if (mod_retune) { mod_setup(); mod_retune = 0; }
     if (dly_retune) { dly_setup(); dly_retune = 0; }
+    if (rvb_retune) { rev_setup(); rvb_retune = 0; }
     for (i = 0; i < GP5_BLOCK; i++) {
         float x = (float)in[i] / GP5_FULL_SCALE;
         float y = chain_sample(x);

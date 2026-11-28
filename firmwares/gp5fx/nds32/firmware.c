@@ -16,7 +16,7 @@
 #include "effect_maps.h"
 #include "effect_maps.h"
 
-static const uint8_t rows[] = { GP5_P_DST_GAIN, GP5_P_DST_TONE, GP5_P_DST_VOL, GP5_P_DST_ON, GP5_P_DLY_MIX, GP5_P_RV_MIX };
+static const uint8_t rows[] = { GP5_P_DST_GAIN, GP5_P_DST_TONE, GP5_P_DST_VOL, GP5_P_DST_ON, GP5_P_DLY_MIX, GP5_P_RVB_MIX };
 static const int16_t steps[] = { 5, 5, 5, 0, 5, 5 };
 static gp5_ui_page_t page = { .rows = rows, .n = 6, .steps = steps, .font = &gp5_font_sans_16, .row_h = 18, .upper = 1 };
 
@@ -140,6 +140,12 @@ int fw_app_effect(unsigned block, uint32_t effect_id)
         gp5_param_set(GP5_P_DLY_MODEL, m);
         gp5_app_patch_effect(5u, effect_id);
         return 1;
+    case 8:
+        m = model_of(rvb_fxid, RVB_MODELS, effect_id);
+        if (m < 0) return 0;
+        gp5_param_set(GP5_P_RVB_MODEL, m);
+        gp5_app_patch_effect(6u, effect_id);
+        return 1;
     default:
         return 0;
     }
@@ -154,6 +160,7 @@ int fw_app_block_on(unsigned block, unsigned on)
     case 4: gp5_param_set(GP5_P_CAB_ON, on ? 1 : 0); return 1;
     case 6: gp5_param_set(GP5_P_MOD_ON, on ? 1 : 0); return 1;
     case 7: gp5_param_set(GP5_P_DLY_ON, on ? 1 : 0); return 1;
+    case 8: gp5_param_set(GP5_P_RVB_ON, on ? 1 : 0); return 1;
     default: return 0;
     }
 }
@@ -217,9 +224,16 @@ int fw_app_param(unsigned block, unsigned param, float value)
         else gp5_param_set((unsigned)id, scaled(value, 0, 100));
         return 1;
     }
-    case 8:                                                   /* RVB: mix */
-        if (param == 0u) { gp5_param_set(GP5_P_RV_MIX, scaled(value, 0, 100)); return 1; }
-        return 0;
+    case 8: {                                                 /* RVB: the reverb slot, per model */
+        int model = (int)gp5_param(GP5_P_RVB_MODEL);
+        int id;
+        if (model < 0 || model >= RVB_MODELS || param >= 8u) return 0;
+        id = rvb_app_map[model][param];
+        if (id < 0) return 0;
+        if (id == GP5_P_RVB_TRAIL) gp5_param_set((unsigned)id, scaled(value, 0, 1));
+        else gp5_param_set((unsigned)id, scaled(value, 0, 100));
+        return 1;
+    }
     default:
         return 0;
     }

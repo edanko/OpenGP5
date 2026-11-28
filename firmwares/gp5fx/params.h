@@ -46,5 +46,11 @@
     P(DLY_SDEPTH, "S-Depth",     "Delay",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(DLY_SRATE,  "S-Rate",      "Delay",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(DLY_TRAIL,  "Trail",       "Delay",   0,   1,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
-    P(RV_SIZE,    "Size",        "Reverb",  0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)               \
-    P(RV_MIX,     "Reverb Mix",  "Reverb",  0, 100,   0, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)
+    P(RVB_MODEL,  "Rev Model",   "Reverb",  0,   9,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
+    C(RVB_ON,     "Reverb",      "Reverb",  2, "Off|On", 1,             GP5_P_DSP)                               \
+    P(RVB_MIX,    "Reverb Mix",  "Reverb",  0, 100,  20, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(RVB_DECAY,  "Decay",       "Reverb",  0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(RVB_DAMP,   "Damp",        "Reverb",  0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(RVB_PREDLY, "Pre-Delay",   "Reverb",  0, 200,   0, GP5_U_MS,      GP5_P_DSP | GP5_P_PRESET)                \
+    P(RVB_MOD,    "Rev Mod",     "Reverb",  0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(RVB_TRAIL,  "Rev Trail",   "Reverb",  0,   1,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)
