@@ -30,6 +30,16 @@ void valeton_patch_init(uint8_t *record);
 #define VALETON_PATCH_BLOCK_STRIDE 32u
 #define VALETON_PATCH_PARAMS       8u
 
+/* The chain's effect ids: eight u32 little-endian slots from offset 96, in the order the captured
+ * stock record uses -- drive, amp, cabinet, eq, mod, delay, reverb, tone catch. Measured from the
+ * capture whose models are known: Green Drive 0x03000000 sits at 96, Aozora Chorus 0x04000000 at 112,
+ * Pure Eko 0x0b000000 at 116, Studio 0x0c00000b at 120 and Tone Catch 0x0f000000 at 124. */
+#define VALETON_PATCH_EFFECT_BASE 96u
+#define VALETON_PATCH_EFFECTS     8u
+
+void valeton_patch_set_effect(uint8_t *record, unsigned slot, uint32_t id);
+uint32_t valeton_patch_get_effect(const uint8_t *record, unsigned slot);
+
 void valeton_patch_set_param(uint8_t *record, unsigned block, unsigned param, float value);
 int  valeton_patch_get_param(const uint8_t *record, unsigned block, unsigned param, float *value);
 

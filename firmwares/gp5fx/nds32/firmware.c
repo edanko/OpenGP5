@@ -114,16 +114,19 @@ int fw_app_effect(unsigned block, uint32_t effect_id)
         m = model_of(dst_fxid, DST_MODELS, effect_id);
         if (m < 0) return 0;
         gp5_param_set(GP5_P_DST_MODEL, m);
+        gp5_app_patch_effect(0u, effect_id);
         return 1;
     case 3:
         m = model_of(amp_fxid, AMP_MODELS, effect_id);
         if (m < 0) return 0;
         gp5_param_set(GP5_P_AMP_MODEL, m);
+        gp5_app_patch_effect(1u, effect_id);
         return 1;
     case 4:
         m = model_of(cab_fxid, CAB_FXIDS, effect_id);
         if (m < 0 || m >= CAB_MODELS) return 0;     /* the User IR slots have no model yet */
         gp5_param_set(GP5_P_CAB_MODEL, m);
+        gp5_app_patch_effect(2u, effect_id);
         return 1;
     default:
         return 0;

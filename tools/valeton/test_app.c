@@ -59,8 +59,25 @@ static unsigned unhex(const char *s, uint8_t *out, unsigned cap)
     return s[0] == '\0' ? n : 0;
 }
 
+/* the patch record's effect-id area: the offsets measured from the stock capture */
+static void check_patch_effects(void)
+{
+    static uint8_t rec[VALETON_PATCH_BYTES];
+
+    valeton_patch_init(rec);
+    ck(valeton_patch_get_effect(rec, 0u) == 0x03000000u, "patch: the default drive id is Green Drive");
+    valeton_patch_set_effect(rec, 0u, 0x0300002Bu);
+    ck(valeton_patch_get_effect(rec, 0u) == 0x0300002Bu, "patch: an effect id round-trips");
+    ck(rec[96] == 0x2Bu && rec[97] == 0x00u && rec[98] == 0x00u && rec[99] == 0x03u,
+       "patch: the id lands at offset 96, little-endian");
+    ck(valeton_patch_get_effect(rec, 1u) == 0x07000075u, "patch: the neighbouring slot is untouched");
+    valeton_patch_set_effect(rec, 7u, 0x0F000001u);
+    ck(rec[124] == 0x01u && rec[127] == 0x0Fu, "patch: the last slot lands at 124");
+}
+
 int main(void)
 {
+    check_patch_effects();
     static struct valeton_app app;
     unsigned i, requests = 0;
 

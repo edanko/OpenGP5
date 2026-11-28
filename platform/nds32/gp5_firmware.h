@@ -66,6 +66,11 @@ int fw_app_block_on(unsigned block, unsigned on);
 /* The app selected a preset (command 0x43). The firmware loads the matching sound. */
 int fw_app_patch(unsigned number);
 
+/* Put an effect id into the patch record the app reads (slot order: drive, amp, cabinet, eq, mod,
+ * delay, reverb, tone catch). The platform owns the record; a firmware calls this when its model
+ * changes, so a patch read shows the model that is actually selected. */
+void gp5_app_patch_effect(unsigned slot, uint32_t id);
+
 /* ---- provided by the platform (1.0) ---- */
 unsigned gp5_knob(void);                  /* the volume knob, 0..255 (filtered) */
 void gp5_level_own(int own);              /* 1: the firmware sets the output level (gp5_level_set); 0 (the default):

@@ -43,6 +43,7 @@
 #include "proto.h"
 #include "gp5_firmware.h"
 #include "valeton/valeton_app.h"
+#include "valeton/valeton_patch.h"
 
 
 #define REG32(a) (*(volatile uint32_t *)(a))
@@ -91,6 +92,12 @@ static void valeton_patch_pick(void *ctx, unsigned number)
 {
     (void)ctx;
     (void)fw_app_patch(number);
+}
+
+/* A firmware changed its model for a chain slot: put the effect id into the patch record the app reads. */
+void gp5_app_patch_effect(unsigned slot, uint32_t id)
+{
+    valeton_patch_set_effect(valeton.state.patch, slot, id);
 }
 
 void proto_init(void)
