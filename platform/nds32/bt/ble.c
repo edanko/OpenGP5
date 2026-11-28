@@ -14,6 +14,8 @@
 #include "radio.h"
 #include "ble.h"
 
+extern void gp5_log(const char *fmt, ...);   /* gp5_log.c: the log ring, read over USB (7E 18) */
+
 #define R32(a) (*(volatile uint32_t *)(a))
 #define R16(a) (*(volatile uint16_t *)(a))
 #define R8(a)  (*(volatile uint8_t *)(a))
@@ -271,7 +273,11 @@ static void adv_setup(void)             /* ADV_IND (connectable) with an empty s
     EM16(CS_ADV + C_FILT) = 0;
     EM16(CS_ADV + C_HOP) = 0x8027;
     EM16(CS_ADV + C_TXRX) = TXPWR;
-    EM16(CS_ADV + C_RXWIN) = 0;
+    /* The advertising event listens for the central's CONNECT_IND for this long after the ADV_IND: without a
+     * window here the request has to arrive by luck, which is exactly what a central retrying every advertising
+     * event reports as "connected, then abort" / GATT 133. 500 us covers T_IFS (150) plus the central's own
+     * timing error with room to spare, and is far inside the 1.25 ms minimum event spacing. */
+    EM16(CS_ADV + C_RXWIN) = 500u;
     EM16(CS_ADV + C_TXDESC) = (uint16_t)TXD(TXD_ADV);
     EM16(CS_ADV + C_MAXEVT) = 8;
     EM16(CS_ADV + C_RXMAXB) = 0; EM16(CS_ADV + C_RXMAXT) = 0;
@@ -410,12 +416,23 @@ static void conn_schedule(uint32_t start)
 }
 
 /* CONNECT_IND (its 34 bytes: InitA, AdvA, LLData) received in the advertising event */
+/* Rate-limited diagnostics: what the advertising window actually caught. A central that retries a connection
+ * every advertising event and still fails is either not being heard here at all, or its request is refused. */
+static void log_request(const char *what, uint32_t a, uint32_t b)
+{
+    static unsigned seen;
+    seen++;
+    if (seen <= 4u || (seen & 0x3Fu) == 0u)
+        gp5_log("bluetooth: %s (%u so far), %u, %u", what, seen, (unsigned)a, (unsigned)b);
+}
+
 static void conn_start(const uint8_t *p)
 {
     uint32_t i, n, fsync = EM16(CS_ADV + C_FSYNC) & 0x3FFu, f, start;
     uint8_t winsize = p[19];
     uint16_t winoffset = (uint16_t)(p[20] | p[21] << 8), iv = (uint16_t)(p[22] | p[23] << 8);
-    for (i = 0; i < 6u; i++) if (p[6 + i] != our_addr[i]) { ble.not_ours++; adv_schedule(slot_now()); return; }   /* AdvA */
+    log_request("connection request seen", (unsigned)(p[22] | p[23] << 8), (unsigned)p[33]);
+    for (i = 0; i < 6u; i++) if (p[6 + i] != our_addr[i]) { ble.not_ours++; log_request("request for another address", ble.not_ours, 0u); adv_schedule(slot_now()); return; }   /* AdvA */
     if (!(p[12] | p[13] | p[14] | p[15])) { adv_schedule(slot_now()); return; }   /* no access address: a SCAN_REQ (12 bytes)
                                                                  * read with a descriptor's stale header, not a request */
     {   /* every field within the spec's limits, or it's not a request we can follow: a descriptor read under load can
@@ -432,6 +449,7 @@ static void conn_start(const uint8_t *p)
         for (i = 0; i < 34u; i++) ((volatile uint8_t *)bt_debug.refused)[i] = p[i];      /* the last refused request (debug) */
 #endif
         ble.bad_req++; tr(0x33, iv); tr(0x34, (uint32_t)winsize << 16 | winoffset); tr(0x35, map_count(p + 28));
+        log_request("connection request refused", (unsigned)iv << 16 | winsize, (unsigned)winoffset << 16 | map_count(p + 28));
         adv_schedule(slot_now()); return;                       /* not a request we can follow */
     }
     EM16(CS_CONN + C_CNTL) = 3;                                  /* format: peripheral */
@@ -1121,7 +1139,21 @@ static void rx_service(void)            /* every received packet since the last 
         if (ble.state == BLE_CONNECTED) { cn.got_rx = 1; cn.ever_rx = 1; }
         tr(0x30, (uint32_t)ph << 8 | (stat & 0xFFu));
         if (ble.state == BLE_ADVERTISING) {
-            if ((ph & 0xFu) == 5u && len >= 34u) { ble.conn_req++; tr(0x31, 0); conn_start(buf); tr(0x32, ble.state); }
+            if ((ph & 0xFu) == 5u && len >= 34u) {
+                ble.conn_req++; tr(0x31, 0);
+#ifdef GP5_BT_TRACE
+                {   /* debug builds: what the request's buffer really holds (4 per boot, then quiet) */
+                    static unsigned logged;
+                    if (logged < 4u) {
+                        logged++;
+                        gp5_log("bluetooth: connect ind hdr %04X len %u at +%u: %02X %02X %02X %02X %02X %02X %02X %02X",
+                                (unsigned)ph, (unsigned)len, (unsigned)(ptr - RXBUF(0)),
+                                buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7]);
+                    }
+                }
+#endif
+                conn_start(buf); tr(0x32, ble.state);
+            }
         } else if (len) {
             if ((ph & 3u) == 3u) ll_ctrl(buf, len);
             else if ((ph & 3u) == 2u) l2cap_in(buf, len, 1);

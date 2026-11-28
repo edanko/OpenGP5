@@ -220,6 +220,32 @@ pairing.
 
 ---
 
+## Session 5 (2026-11-28): what the connection failure actually is
+
+The laptop (AX210 + BlueZ 5.88) is the only central available here, and it never connects: BlueZ reports
+"Connected: yes" then `le-connection-abort-by-local`, or times out. Two things were established this
+round:
+
+1. **It is not this firmware.** Reflashing the platform's own `GP-5_tremolo.bin` (no Valeton layer, the
+   default UI) reproduces it exactly: 0 of 4 connections. So the fault is in the platform's radio stack
+   or this central, not in the gp5fx firmware.
+2. **The advertising event catches the request's header but not its payload.** With rate-limited logging
+   in the request path, every advertising event ends with a descriptor whose header says CONNECT_IND
+   (`hdr 0x2285`, `len 34`) while `conn_start()` then finds an all-zero access address and treats the
+   packet as "not a request" (its own guard, written for a descriptor read under load). The 34-byte
+   payload is not where the code reads it — buffers dumped at four consecutive events held
+   `B9 E1 …` (the tail of the pedal's own address) or stale connection bytes, never a request for this
+   address.
+
+Tried and rejected: a 500 us receive window on the advertising context (`C_RXWIN`, no change); chaining
+the RX descriptor into the ADV_IND -> SCAN_RSP loop (the event then never completed and the advertising
+watchdog restarted it twice a second — reverted). Kept: the rate-limited "connection request seen /
+for another address / refused" log lines, and a debug-build dump (`GP5_BT_TRACE`) of the request's
+descriptor and first bytes.
+
+Next: dump the whole 34 bytes plus the descriptor's status/data pointer for one advertising event, and
+compare with a real CONNECT_IND captured from the phone, then fix the RX side for advertising events.
+
 ## The BLE transport the app needs (session 3, from the phone's own logs)
 
 With the stock advertisement in place the app lists, connects to, and writes to the pedal, but it
