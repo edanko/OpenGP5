@@ -56,6 +56,7 @@ struct valeton_app {
     void *store_ctx;
     valeton_record_fn record;
     void *record_ctx;
+    unsigned slots;                            /* how many preset slots this firmware keeps (100 if unset) */
     uint8_t record_buf[VALETON_PATCH_BYTES];   /* the write side's fragments, assembling one record */
     uint8_t record_have;                        /* one bit per fragment received                  */
 };
@@ -87,6 +88,8 @@ void valeton_app_set_param_hook(struct valeton_app *a, valeton_param_fn fn, void
 void valeton_app_set_effect_hook(struct valeton_app *a, valeton_effect_fn fn, void *ctx);
 void valeton_app_set_block_hook(struct valeton_app *a, valeton_block_fn fn, void *ctx);
 void valeton_app_set_patch_hook(struct valeton_app *a, valeton_patch_fn fn, void *ctx);
+/* How many preset slots the firmware can keep: it lists that many and refuses to change to any other. */
+void valeton_app_set_slots(struct valeton_app *a, unsigned count);
 void valeton_app_set_record_hook(struct valeton_app *a, valeton_record_fn fn, void *ctx);
 void valeton_app_set_store_hook(struct valeton_app *a, valeton_store_fn fn, void *ctx);
 

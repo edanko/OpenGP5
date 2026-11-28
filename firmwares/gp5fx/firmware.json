@@ -7,6 +7,6 @@
   "licence": "MIT",
   "description": "A guitar chain: overdrive, amp tone stack, cabinet, chorus, delay and reverb, controlled from the Valeton app.",
   "platform": "1.0",
-  "presets": 4,
+  "presets": 16,
   "bluetooth": true
 }

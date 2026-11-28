@@ -99,7 +99,9 @@ static void send_list_fragment(struct valeton_app *a, unsigned first, uint8_t se
 static void send_slot_list(struct valeton_app *a)
 {
     unsigned seq;
-    for (seq = 0; seq * LIST_PER_FRAGMENT < VALETON_SLOT_COUNT; seq++)
+    unsigned count = a->slots ? a->slots : VALETON_SLOT_COUNT;   /* what this firmware can actually keep */
+    if (count > VALETON_SLOT_COUNT) count = VALETON_SLOT_COUNT;
+    for (seq = 0; seq * LIST_PER_FRAGMENT < count; seq++)
         send_list_fragment(a, seq * LIST_PER_FRAGMENT, (uint8_t)seq);
     {   /* the captured terminator: kind 0x15, len 2, two zero payload bytes */
         static const uint8_t payload[2] = { 0x00u, 0x00u };
@@ -202,7 +204,7 @@ static void handle_change_patch(struct valeton_app *a, const struct valeton_fram
 {
     if (f->nargs >= 4u) {
         unsigned p = (unsigned)f->args[0] | ((unsigned)f->args[1] << 8);
-        if (p < VALETON_SLOT_COUNT) {
+        if (p < (a->slots ? a->slots : VALETON_SLOT_COUNT)) {
             a->state.current = (uint16_t)p;
             if (a->patch) a->patch(a->patch_ctx, p);
         }
@@ -231,6 +233,11 @@ void valeton_app_set_block_hook(struct valeton_app *a, valeton_block_fn fn, void
     if (a == 0) return;
     a->block = fn;
     a->block_ctx = ctx;
+}
+
+void valeton_app_set_slots(struct valeton_app *a, unsigned count)
+{
+    if (a) a->slots = count;
 }
 
 void valeton_app_set_record_hook(struct valeton_app *a, valeton_record_fn fn, void *ctx)

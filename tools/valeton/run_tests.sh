@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../.."
 OUT=${TMPDIR:-/tmp}/valeton-tests
 mkdir -p "$OUT"
 CC=${CC:-cc}
-CFLAGS="-std=c11 -Wall -Wextra -Werror -O2 -Iplatform/nds32/valeton -Itools/valeton"
+CFLAGS="-std=c11 -Wall -Wextra -Werror -O2 -Iplatform/nds32/valeton -Iplatform/dsp -Itools/valeton"
 SRC="platform/nds32/valeton/valeton_frame.c platform/nds32/valeton/valeton_state.c platform/nds32/valeton/valeton_patch.c \
      platform/nds32/valeton/valeton_app.c"
 

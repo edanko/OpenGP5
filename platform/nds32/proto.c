@@ -42,6 +42,7 @@
 #include "usb_midi.h"
 #include "proto.h"
 #include "gp5_firmware.h"
+#include "gp5_params.h"
 #include "valeton/valeton_app.h"
 #include "valeton/valeton_patch.h"
 
@@ -121,6 +122,7 @@ void proto_init(void)
     valeton_app_set_patch_hook(&valeton, valeton_patch_pick, 0);
     valeton_app_set_store_hook(&valeton, valeton_store, 0);
     valeton_app_set_record_hook(&valeton, valeton_record, 0);
+    valeton_app_set_slots(&valeton, gp5_preset_count());
 }
 
 
