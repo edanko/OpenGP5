@@ -49,7 +49,7 @@ static const struct amp_desc amp_table[] = {
     { "Marshell 45",       AMP_MARSHALL, 1,   1.0f,  35.0f, 1.00f },   /* Marshall JTM45                  */
     { "Marshell 50 Jump",  AMP_MARSHALL, 1,   1.0f,  45.0f, 1.00f },   /* Marshall JMP50                  */
     { "Marshell 800",      AMP_MARSHALL, 2,   1.0f,  55.0f, 0.95f },   /* Marshall JCM800                 */
-    { "Baseman Bright",    AMP_FENDER,   1,   1.0f,  30.0f, 1.00f },   /* 5F6-A bright input              */
+    { "Baseman Bright",    AMP_FENDER,   1,   1.0f,  26.0f, 0.97f },   /* 5F6-A bright input              */
     { "Voxy 30HW TB",      AMP_VOX,      1,   1.0f,  35.0f, 1.00f },   /* AC30 top boost                  */
     { "Superb Dual Drive", AMP_FENDER,   1,   1.0f,  40.0f, 0.98f },   /* Supro Dual-Tone 1624T           */
     { "Soloist 100 Crunch",AMP_MODERN,   1,   1.0f,  50.0f, 0.95f },   /* Soldano SLO100                  */
@@ -57,20 +57,20 @@ static const struct amp_desc amp_table[] = {
     { "Hot Kitty Drive",   AMP_VOX,      1,   1.0f,  45.0f, 0.98f },   /* Badcat Hot Cat                  */
     { "Tangerine R100",    AMP_ORANGE,   2,   1.0f,  55.0f, 0.95f },   /* Orange Rockerverb 100           */
     { "Dizzle VH B",       AMP_MODERN,   2,   1.0f,  70.0f, 0.92f },   /* Diezel VH4 CH3                  */
-    { "Dizzle VH+ B",      AMP_MODERN,   2,   1.0f,  75.0f, 0.92f },   /* Diezel VH4 CH4                  */
-    { "Engle Saga 1",      AMP_MODERN,   2,   1.0f,  70.0f, 0.93f },   /* ENGL Savage 120 CH4             */
-    { "Eddie 51",          AMP_MODERN,   2,   1.0f,  70.0f, 0.93f },   /* Peavey 5150                     */
-    { "Soloist 100 Lead",  AMP_MODERN,   2,   1.0f,  65.0f, 0.94f },   /* SLO100 OD channel               */
-    { "Rector Dual V",     AMP_MODERN,   2,   1.0f,  72.0f, 0.92f },   /* Dual Rectifier, vintage         */
-    { "Rector Dual M",     AMP_MODERN,   2,   1.0f,  78.0f, 0.92f },   /* Dual Rectifier, modern          */
-    { "Powerengle Lead",   AMP_MODERN,   2,   1.0f,  75.0f, 0.92f },   /* ENGL Powerball CH4              */
-    { "Fryman HB 2",       AMP_MARSHALL, 2,   1.0f,  70.0f, 0.93f },   /* Friedman BE100 HBE              */
-    { "Boger XT Red V",    AMP_MODERN,   2,   1.0f,  65.0f, 0.94f },   /* Bogner XTC red channel          */
+    { "Dizzle VH+ B",      AMP_MODERN,   2,   1.0f,  78.0f, 0.89f },   /* Diezel VH4 CH4                  */
+    { "Engle Saga 1",      AMP_MODERN,   2,   1.0f,  74.0f, 0.92f },   /* ENGL Savage 120 CH4             */
+    { "Eddie 51",          AMP_MODERN,   2,   1.0f,  80.0f, 0.90f },   /* Peavey 5150                     */
+    { "Soloist 100 Lead",  AMP_MODERN,   2,   1.0f,  64.0f, 0.94f },   /* SLO100 OD channel               */
+    { "Rector Dual V",     AMP_MODERN,   2,   1.0f,  68.0f, 0.93f },   /* Dual Rectifier, vintage         */
+    { "Rector Dual M",     AMP_MODERN,   2,   1.0f,  84.0f, 0.91f },   /* Dual Rectifier, modern          */
+    { "Powerengle Lead",   AMP_MODERN,   2,   1.0f,  86.0f, 0.88f },   /* ENGL Powerball CH4              */
+    { "Fryman HB 2",       AMP_MARSHALL, 2,   1.0f,  72.0f, 0.95f },   /* Friedman BE100 HBE              */
+    { "Boger XT Red V",    AMP_MODERN,   2,   1.0f,  66.0f, 0.96f },   /* Bogner XTC red channel          */
     { "Ampage Classic",    AMP_BASS,     1,   1.0f,  35.0f, 1.00f },   /* Ampeg SVT                       */
     { "Voxy Bass",         AMP_BASS,     0,   1.0f,  30.0f, 1.00f },   /* VOX AC100                       */
     { "Messe Bass 400",    AMP_BASS,     1,   1.0f,  40.0f, 1.00f },   /* Mesa Bass 400+                  */
     { "Acoustic Preamp 1", AMP_CLEAN,    0,   1.0f,  10.0f, 1.00f },   /* AER Colourizer                  */
-    { "Acoustic Preamp 2", AMP_CLEAN,    0,   1.0f,  10.0f, 1.00f },   /* AER Colourizer, second voice    */
+    { "Acoustic Preamp 2", AMP_CLEAN,    0,   1.0f,  12.0f, 0.97f },   /* AER Colourizer, second voice    */
 };
 
 #define AMP_MODELS ((int)(sizeof amp_table / sizeof amp_table[0]))

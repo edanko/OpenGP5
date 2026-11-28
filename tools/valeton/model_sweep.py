@@ -37,7 +37,7 @@ SLOTS = [("DST", 2, "dst_fxid"), ("AMP", 3, "amp_fxid"), ("CAB", 4, "cab_fxid"),
 # Each slot's output has to be audible before its models can be compared, and previous experiments leave
 # knobs wherever they were (an Amp VOL of 0 makes every amp model look silent).
 SETUP = {2: {"VOL": 80, "Blend": 100, "Gain": 50, "Tone": 50},   # 'Drive' is the model, not a knob
-         3: {"Amp VOL": 80, "Amp Gain": 50},
+         3: {"Amp VOL": 80, "Amp Gain": 20},    # low enough that the model's own gain range still matters
          4: {"Cab VOL": 80},
          5: {"EQ VOL": 100},
          6: {"Mod VOL": 80, "Depth": 50, "Rate": 40},

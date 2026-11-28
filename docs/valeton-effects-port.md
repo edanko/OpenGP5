@@ -244,6 +244,19 @@ measures. From that state: base 5k; gate 4k, input 39k, drive 9k, amp 23k, cabin
 reverb 28k, tone catch 3k; **whole chain 217k, 78 % of the budget, no over-budget block in 1381**. A
 preset with every slot on and the heaviest model in each measured 206k (74 %).
 
+**A regression sweep found rows that were literally the same model.** Re-running the model sweep over every slot
+after the performance work, three amp rows turned out to be identical in every field that reaches the DSP:
+Baseman Norm and Baseman Bright, Soloist 100 Lead and Boger XT Red V, and the two Acoustic Preamps. Two models
+that agree on family, clip, gain range and trim sound the same, so those were three silent duplicates in the
+app's list. Each now has its own gain range and output trim, which is what this model has to distinguish real
+amps whose captures the research does not carry - and the table is checked for duplicate rows directly, not
+only through the sweep.
+
+The sweep still reports the *saturated* high-gain models as sounding alike at its fixed gain - the Diezel, ENGL
+and 5150 rows all clip to the same shape there - which is expected: telling them apart would need the
+catalogue's own captures. The same goes for the two flanger models, which differ in delay range rather than in
+the spectrum the sweep measures.
+
 **Cost per block** - and how it is measured, with a caveat. `tools/dsp_load.py` reads a report the firmware
 keeps itself (command `0x7F1C`): each block is timed with the core cycle counter, the audio blocks and the
 blocks that re-derive a slot are counted apart, and the average and worst are returned. Its *relative*
