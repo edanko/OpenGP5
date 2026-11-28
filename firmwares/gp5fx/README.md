@@ -38,10 +38,10 @@ The app's own protocol is implemented and was verified against captures of a rea
 handshake, the per-block effect list, reading and writing a patch record, changing a patch, changing an effect
 or a parameter, switching a block, reading the preset list, and saving and loading presets.
 
-**Over Bluetooth the app cannot connect yet.** The pedal advertises, a central sees it and reaches
-"connected", but the pedal's radio never receives the connect request itself - it receives the scan requests
-that precede it and nothing else. Every mechanism that can be reached without the phone or a radio sniffer has
-been tried and ruled out; `docs/valeton-compat.md` records them. Over USB everything above works.
+Over Bluetooth the pedal advertises, is found by the app and accepts connections: the phone's own Bluetooth
+settings completed one (the pedal logged `connected (interval 12 x 1.25 ms)` and held it until the phone closed
+it). The scan response carries the BLE-MIDI service identifier and must stay in the advertising descriptor
+chain - without it nothing finds the pedal at all, which is what the earlier rounds were chasing.
 
 ## Presets and impulse responses
 
