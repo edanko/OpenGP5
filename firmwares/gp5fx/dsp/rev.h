@@ -13,10 +13,14 @@
 
 #include "util.h"
 
-/* the longest line each comb/all-pass may use; sizes come from the model's room scale */
-#define RV_COMB_MAX 2200u
-#define RV_AP_MAX   900u
+/* The lines are longer than the longest delay each one uses: a comb's read head is modulated past its
+ * nominal length, and a circular buffer that is only as long as the delay would wrap that read into very
+ * recent samples - a 1785-sample comb collapsing to an 11-sample one, which is what silenced the tail
+ * until the headroom was added. */
+#define RV_COMB_MAX 2400u
+#define RV_AP_MAX   1024u
 #define RV_PRE_MAX  2048u
+#define RV_HEADROOM 32u
 
 struct rev_desc {
     const char *name;
@@ -72,19 +76,21 @@ static void rev_configure(struct rev_state *s, int model, float mix, float decay
 
     for (i = 0; i < 4u; i++) {
         unsigned n = (unsigned)((float)comb_base[i] * d->size);
-        s->n_c[i] = n > RV_COMB_MAX ? RV_COMB_MAX : n < 64u ? 64u : n;
+        if (n > RV_COMB_MAX - RV_HEADROOM) n = RV_COMB_MAX - RV_HEADROOM;
+        s->n_c[i] = n < 64u ? 64u : n;
         s->p_c[i] = 0u;
         s->store[i] = 0.0f;
     }
     for (i = 0; i < 2u; i++) {
         unsigned n = (unsigned)((float)ap_base[i] * d->size);
-        s->n_a[i] = n > RV_AP_MAX ? RV_AP_MAX : n < 32u ? 32u : n;
+        if (n > RV_AP_MAX - RV_HEADROOM) n = RV_AP_MAX - RV_HEADROOM;
+        s->n_a[i] = n < 32u ? 32u : n;
         s->p_a[i] = 0u;
     }
     s->p_pre = 0u;
     s->fb = 0.70f + decay * 0.0025f;                       /* 0.70 .. 0.95 */
     if (s->fb > 0.96f) s->fb = 0.96f;
-    s->damp_k = pole_k(400.0f + (1.0f - damp) * 5000.0f);
+    s->damp_k = pole_k(400.0f + (1.0f - damp * 0.01f) * 5000.0f);   /* damp arrives as 0..100 */
     s->in_k = pole_k(500.0f + d->bright * 8000.0f);
     s->pre_smp = (d->predly_ms + predly * 0.3f) * 0.001f * (float)GP5_SAMPLE_RATE;
     if (s->pre_smp > (float)RV_PRE_MAX - 2.0f) s->pre_smp = (float)RV_PRE_MAX - 2.0f;
@@ -145,19 +151,21 @@ static float rev_sample(struct rev_state *s, int model, float x, const struct re
 
     for (i = 0; i < 4u; i++) {                            /* four damped combs */
         float delay = (float)s->n_c[i] + s->mod_depth * lfo;
-        float out = rv_read(l->comb[i], s->n_c[i], s->p_c[i], delay);
+        if (delay > (float)RV_COMB_MAX - 2.0f) delay = (float)RV_COMB_MAX - 2.0f;
+        if (delay < 2.0f) delay = 2.0f;
+        float out = rv_read(l->comb[i], RV_COMB_MAX, s->p_c[i], delay);
         s->store[i] = out * (1.0f - s->damp_k) + s->store[i] * s->damp_k;
-        rv_write(l->comb[i], s->n_c[i], s->p_c[i], pre + s->store[i] * s->fb);
-        s->p_c[i] = (s->p_c[i] + 1u) % s->n_c[i];
+        rv_write(l->comb[i], RV_COMB_MAX, s->p_c[i], pre + s->store[i] * s->fb);
+        s->p_c[i] = (s->p_c[i] + 1u) % RV_COMB_MAX;
         w += out;
     }
 
     ap_in = w * 0.25f;                                    /* two all-passes smear it */
     for (i = 0; i < 2u; i++) {
-        float out = rv_read(l->ap[i], s->n_a[i], s->p_a[i], (float)s->n_a[i]);
-        rv_write(l->ap[i], s->n_a[i], s->p_a[i], ap_in + out * 0.5f);
-        s->p_a[i] = (s->p_a[i] + 1u) % s->n_a[i];
-        ap_in = out - ap_in;
+        float out = rv_read(l->ap[i], RV_AP_MAX, s->p_a[i], (float)s->n_a[i]);
+        rv_write(l->ap[i], RV_AP_MAX, s->p_a[i], ap_in + out * 0.5f);
+        s->p_a[i] = (s->p_a[i] + 1u) % RV_AP_MAX;
+        ap_in = out - 0.5f * ap_in;
     }
 
     return x * (1.0f - s->mix) + ap_in * s->mix * s->wet_trim * 2.0f;
