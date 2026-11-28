@@ -165,7 +165,15 @@ The `0xF0` was never missing from the *stream*: `proto_reply` builds the whole e
 USB-MIDI conversion copies every byte, `F0` included. What was wrong is the *split*: the notification pump took
 `min(mtu - 8, 239)` bytes per notification, which cuts wherever the boundary falls, so the app regularly got a
 notification that began in the middle of a frame, with no opener, and an app that decodes one notification at a
-time cannot act on that. **The request's link data is read at last (round 54).** With tracing on, one laptop attempt logged
+time cannot act on that. **What the pedal actually sent the app (round 56).** The previous session's seventy-five notifications were
+still in the phone's log, so the whole stream could be decoded: fifty-nine complete `F0..F7` frames, including
+the five slot-list fragments (kind `0x15`, 100 bytes each, the last with the terminator) and twenty-seven acks.
+So the app received the list in full and in the shapes the captured stock session says it wants - and its screen
+stayed empty anyway, which means it is waiting for something it never asked us for, or its request never left
+the phone. The requests themselves are the missing half of the picture: they are only visible in the pedal's own
+trace, which needs a live session with the tracing build flashed.
+
+**The request's link data is read at last (round 54).** With tracing on, one laptop attempt logged
 `connection request seen (1 so far), 12, 14` - interval 12 slots and hop 14, taken from the CONNECT_IND's link
 data - and the connection completed, with the first packet 36 us from the predicted anchor and both the sync and
 receive bits set. The request parser has been right all along; what is marginal is the *reception*, which
