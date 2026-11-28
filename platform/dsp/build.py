@@ -22,7 +22,7 @@ SEC = "section_00_type_0x63.bin"
 SEC_LEN = 0xC348
 HDR_LEN = 0x400
 VTOR = 0x4400
-CFLAGS = ["-mcpu=cortex-m4", "-mthumb", "-mfloat-abi=hard", "-mfpu=fpv4-sp-d16", "-O2", "-ffreestanding",
+CFLAGS = ["-mcpu=cortex-m4", "-mthumb", "-mfloat-abi=hard", "-mfpu=fpv4-sp-d16", "-Os", "-ffreestanding",
           "-fno-math-errno", "-nostdlib", "-nostartfiles", "-ffunction-sections", "-fdata-sections",
           "-Wall", "-Wextra", "-Wdouble-promotion"]
 PINNED = ROOT / "fw-build" / "arm" / "bin"          # release/setup-toolchain.sh; else arm-none-eabi-* from PATH

@@ -104,17 +104,23 @@ static void rev_configure(struct rev_state *s, int model, float mix, float decay
 }
 
 /* read one delay line at a fractional distance behind the write pointer */
-static float rv_read(const int16_t *buf, unsigned n, unsigned p, float delay)
+/* A tap whose delay is a whole number of samples: no interpolation, no float wrap loop. */
+static float rv_read_i(const int16_t *buf, unsigned n, unsigned p, unsigned d)
 {
-    float r = (float)p - delay;
-    unsigned i, j;
-    float fr;
-    while (r < 0.0f) r += (float)n;
-    i = (unsigned)r; if (i >= n) i = n - 1u;
-    fr = r - (float)i;
-    j = i + 1u >= n ? 0u : i + 1u;
+    unsigned i = p >= d ? p - d : p + n - d;
+    return (float)buf[i] * (1.0f / 32768.0f);
+}
+
+/* The four combs share one fractional offset (their own lengths are whole samples), so the interpolation
+ * weight is computed once a sample instead of four times. */
+static float rv_read_fr(const int16_t *buf, unsigned n, unsigned p, unsigned d, float fr)
+{
+    unsigned i = p >= d ? p - d : p + n - d;
+    unsigned j = i + 1u >= n ? 0u : i + 1u;
     return ((float)buf[i] + fr * ((float)buf[j] - (float)buf[i])) * (1.0f / 32768.0f);
 }
+
+
 
 static void rv_write(int16_t *buf, unsigned n, unsigned p, float v)
 {
@@ -125,11 +131,11 @@ static void rv_write(int16_t *buf, unsigned n, unsigned p, float v)
 static float rev_sample(struct rev_state *s, int model, float x, const struct rev_lines *l)
 {
     (void)model;
-    float pre, w = 0.0f, lfo, ap_in;
+    float pre, w = 0.0f, lfo, ap_in, fr;
     unsigned i;
 
-    /* pre-delay: write now, read the model's gap back */
-    float pd = rv_read(l->pre, RV_PRE_MAX, s->p_pre, s->pre_smp);
+    /* pre-delay: write now, read the model's gap back (a whole number of samples) */
+    float pd = rv_read_i(l->pre, RV_PRE_MAX, s->p_pre, (unsigned)s->pre_smp);
     rv_write(l->pre, RV_PRE_MAX, s->p_pre, x);
     s->p_pre = (s->p_pre + 1u) & (RV_PRE_MAX - 1u);
 
@@ -145,26 +151,34 @@ static float rev_sample(struct rev_state *s, int model, float x, const struct re
     s->in_lp += s->in_k * (pd - s->in_lp);                /* the network's input low-pass */
     pre = s->in_lp;
 
-    lfo = sinf(2.0f * GP5_PI * s->lfo_phase);
+    lfo = sine_of(s->lfo_phase);                    /* from the shared table: a sinf a sample cost 15k a block */
     s->lfo_phase += s->lfo_inc;
     if (s->lfo_phase >= 1.0f) s->lfo_phase -= 1.0f;
 
+    {
+        float off = s->mod_depth * lfo;
+        float idx = (float)s->n_c[0] + off;
+        if (idx < 2.0f) idx = 2.0f;
+        if (idx > (float)(RV_COMB_MAX - RV_HEADROOM)) idx = (float)(RV_COMB_MAX - RV_HEADROOM);
+        fr = idx - (float)(unsigned)idx;
+    }
     for (i = 0; i < 4u; i++) {                            /* four damped combs */
         float delay = (float)s->n_c[i] + s->mod_depth * lfo;
         if (delay > (float)RV_COMB_MAX - 2.0f) delay = (float)RV_COMB_MAX - 2.0f;
         if (delay < 2.0f) delay = 2.0f;
-        float out = rv_read(l->comb[i], RV_COMB_MAX, s->p_c[i], delay);
+        float out = s->mod_depth > 0.0f ? rv_read_fr(l->comb[i], RV_COMB_MAX, s->p_c[i], (unsigned)delay, fr)
+                                        : rv_read_i(l->comb[i], RV_COMB_MAX, s->p_c[i], (unsigned)delay);
         s->store[i] = out * (1.0f - s->damp_k) + s->store[i] * s->damp_k;
         rv_write(l->comb[i], RV_COMB_MAX, s->p_c[i], pre + s->store[i] * s->fb);
-        s->p_c[i] = (s->p_c[i] + 1u) % RV_COMB_MAX;
+        s->p_c[i] = s->p_c[i] + 1u >= RV_COMB_MAX ? 0u : s->p_c[i] + 1u;   /* not a division */
         w += out;
     }
 
     ap_in = w * 0.25f;                                    /* two all-passes smear it */
     for (i = 0; i < 2u; i++) {
-        float out = rv_read(l->ap[i], RV_AP_MAX, s->p_a[i], (float)s->n_a[i]);
+        float out = rv_read_i(l->ap[i], RV_AP_MAX, s->p_a[i], s->n_a[i]);
         rv_write(l->ap[i], RV_AP_MAX, s->p_a[i], ap_in + out * 0.5f);
-        s->p_a[i] = (s->p_a[i] + 1u) % RV_AP_MAX;
+        s->p_a[i] = s->p_a[i] + 1u >= RV_AP_MAX ? 0u : s->p_a[i] + 1u;
         ap_in = out - 0.5f * ap_in;
     }
 

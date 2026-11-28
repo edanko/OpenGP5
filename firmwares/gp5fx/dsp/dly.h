@@ -101,7 +101,7 @@ static float dly_sample(struct dly_state *s, int model, float x, int16_t *buf, u
     float lfo = 0.0f;
 
     if (d->family == DLY_SWEEP || d->family == DLY_TAPE) {
-        lfo = sinf(2.0f * GP5_PI * s->sweep_phase);
+        lfo = sine_of(s->sweep_phase);
         s->sweep_phase += s->sweep_inc;
         if (s->sweep_phase >= 1.0f) s->sweep_phase -= 1.0f;
         delay += s->sweep_depth * lfo;
@@ -131,7 +131,7 @@ static float dly_sample(struct dly_state *s, int model, float x, int16_t *buf, u
         break;
     }
     case DLY_RING:
-        wet *= (1.0f - s->r_mix) + s->r_mix * sinf(s->ring_phase);
+        wet *= (1.0f - s->r_mix) + s->r_mix * sine_of(s->ring_phase);
         s->ring_phase += s->ring_inc;
         if (s->ring_phase >= 100.0f) s->ring_phase -= 100.0f;
         break;

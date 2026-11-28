@@ -80,7 +80,7 @@ static void mod_configure(struct mod_state *s, int model, float depth, float rat
 
 static float mod_lfo(struct mod_state *s)
 {
-    float v = sinf(2.0f * GP5_PI * s->phase);
+    float v = sine_of(s->phase);
     s->phase += s->rate_hz / (float)GP5_SAMPLE_RATE;
     if (s->phase >= 1.0f) s->phase -= 1.0f;
     return v;

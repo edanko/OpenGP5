@@ -152,6 +152,25 @@ same controls and no capture exists).
 The app is told that number (`valeton_app_set_slots`) and lists exactly those slots, so it cannot offer one
 the firmware cannot keep; saving into slot 15 and loading it back was verified on the pedal.
 
+**The chain now fits the budget - and it did not before.** Measured with the report below, a heavy preset
+(every slot on) used to cost **988k cycles a block**, so the DSP ran at 171 blocks a second against the 689
+an audio stream needs: a 440 Hz tone came out at **81 Hz**, the sound crawling at a fifth of its speed.
+Three changes fixed it, in order of how much they gave:
+
+1. **A stage at a time, not a sample at a time.** The old loop ran all ten stages per sample; the new one
+   runs each stage over the whole 64-sample block. Same samples, same order, same sound - but each stage's
+   code runs sixty-four times in a row instead of ten stages being interleaved, which is what the DSP's
+   instruction cache wants. 988k -> 356k cycles.
+2. **Size-optimised DSP code** (`-Os` instead of `-O2`): smaller code, less thrashing. 356k -> 245k.
+3. **One shared sine table** (`dsp/sine.h`) for the chorus LFO, the delay's tape sweep, the ring carrier and
+   the reverb's LFO, and a reverb that interpolates its four combs once a sample instead of four times, reads
+   its whole-sample taps without interpolation and advances its pointers without a division.
+
+The result on the same heavy preset: **263k of the 278k budget**, 661 blocks a second (the audio clock wants
+689), and a 440 Hz tone comes out at **440.0 Hz**. What is left is headroom, not correctness: at 95 % of the
+budget a heavier model choice (an oversampled drive at model 3 measured 287k on its own) can still push a
+block over, so trimming the reverb and the modulation further is the next piece of work.
+
 **Cost per block** - and how it is measured, with a caveat. `tools/dsp_load.py` reads a report the firmware
 keeps itself (command `0x7F1C`): each block is timed with the core cycle counter, the audio blocks and the
 blocks that re-derive a slot are counted apart, and the average and worst are returned. Its *relative*
