@@ -173,6 +173,16 @@ the scan through its button - all leave the screen identical. Its scan runs abou
 (visible in its log as `<stopScan>`), and the row still does not answer afterwards, so the connect step is a
 hand tap.
 
+**The lists were two bytes wrong per fragment (round 60).** The app's IR and snaptone lists travel as
+consecutive fragments and only the FIRST carries the two-byte flag/command header - every later fragment is data
+from its first byte, filling the whole payload. Our sender put the header on every fragment, so from the second
+one on the app read two bytes of silence before each fragment's content, and its list models came out empty
+(which is what the `RangeError (length): Valid value range is empty` in its log was about). The default list
+content had the same mistake baked in, because the generator that produced it took each captured fragment's
+`args_hex`, which is `payload[2:]` for every frame and so dropped two bytes per continuation: the lists were six
+bytes short. Both are fixed, and the regenerated lists now reproduce the stock's fragments byte for byte
+(4 fragments for the IRs, 14 for the snaptones).
+
 **What the pedal actually sent the app (round 56).** The previous session's seventy-five notifications were
 still in the phone's log, so the whole stream could be decoded: fifty-nine complete `F0..F7` frames, including
 the five slot-list fragments (kind `0x15`, 100 bytes each, the last with the terminator) and twenty-seven acks.

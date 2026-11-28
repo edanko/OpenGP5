@@ -157,3 +157,15 @@ This helper waits for a value crossing; Dreamcatcher's own control code uses a m
 screens ([simulator](simulator.md)). `firmwares/tremolo/test/screen.sh` runs the tremolo's control half on the computer, presses its controls and saves
 each screen as a PNG, kit and all. Copy it for your own firmware. `platform/nds32/test/ui_test.sh` tests the kit
 itself.
+
+## Menu rows: a page in front of a page
+
+A row id from `GP5_UI_MENU_MIN` (0x80) to `GP5_UI_MENU_MAX` (0xFE) belongs to the firmware rather than to
+params.h. The page asks `fw_row_text(row, out)` for that row's label (a weak hook: a firmware that uses none
+needs neither), draws it with a chevron in place of a value, and on a click calls `fw_row_pick(row)` instead of
+starting an adjustment. Both hooks are the firmware's: it decides what the row means, and typically swaps the
+page's row list for another one, which is how a menu leads into per-block pages without a second page object.
+
+GP-5 FX uses this for its ten blocks: the menu shows three block names at a time (a 16-pixel face in a 26-pixel
+row, three to the 80-pixel panel), a click opens that block's page - on/off, then the model, then that model's
+own knobs - and a hold on the knob goes back out to the menu.

@@ -154,11 +154,17 @@ static void send_list(struct valeton_app *a, uint8_t kind, uint8_t cmd, const ui
     uint8_t payload[2u + VALETON_IR_FRAGMENT];
     unsigned off = 0, seq = 0, i;
     do {
-        unsigned n = len - off > VALETON_IR_FRAGMENT ? VALETON_IR_FRAGMENT : len - off;
-        payload[0] = seq == 0u ? VALETON_FLAG_GET : 0x00u;   /* only the first fragment names the command */
-        payload[1] = seq == 0u ? cmd : 0x00u;
-        for (i = 0; i < n; i++) payload[2u + i] = data[off + i];
-        send_payload(a, kind, (uint8_t)seq, payload, 2u + n);
+        /* Only the FIRST fragment carries the flag and command; every later one is data from its first byte.
+         * The stock's fragments are 98 data bytes in the first (plus those two bytes) and 100 in the rest, so a
+         * reader that expects data at offset 0 in the continuation fragments sees our old header as two bytes of
+         * silence - which is how the app ended up with empty lists. */
+        unsigned hdr = seq == 0u ? 2u : 0u;
+        unsigned room = VALETON_IR_FRAGMENT + (hdr ? 0u : 2u);   /* 98 with the header, 100 without */
+        unsigned n = len - off > room ? room : len - off;
+        payload[0] = hdr ? VALETON_FLAG_GET : 0x00u;
+        payload[1] = hdr ? cmd : 0x00u;
+        for (i = 0; i < n; i++) payload[hdr + i] = data[off + i];
+        send_payload(a, kind, (uint8_t)seq, payload, hdr + n);
         off += n; seq++;
     } while (off < len);
 }

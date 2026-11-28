@@ -18,10 +18,20 @@ DEFAULTS_OUT = HERE.parent.parent / "platform" / "nds32" / "valeton" / "valeton_
 
 
 def payload(kind: int) -> bytes:
+    """The list data behind a kind's fragments.
+
+    Only the first fragment carries the two-byte flag/command header; every later one is data from its
+    first byte. `args_hex` is payload[2:] for every frame, so using it for the continuations silently drops
+    two bytes of list content each time - which is what made the lists come out six bytes short.
+    """
     frames = [f for f in DATA["frames"]
               if f["session"] == SESSION and f["direction"] == "pedal->host" and f["kind"] == kind]
     frames.sort(key=lambda f: f["seq"])
-    return b"".join(bytes.fromhex(f["args_hex"]) for f in frames)
+    out = b""
+    for f in frames:
+        body = bytes.fromhex(f["body_hex"])[4:]
+        out += body[2:] if f["seq"] == 0 else body
+    return out
 
 
 def emit(name: str, data: bytes) -> str:

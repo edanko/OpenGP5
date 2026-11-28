@@ -4,6 +4,10 @@
 #ifdef GP5_HAS_PARAMS
 #include "gp5_firmware.h"
 
+/* ---- the firmware's menu rows (weak: a firmware that uses none needs neither) ---- */
+__attribute__((weak)) unsigned fw_row_text(unsigned row, char *out) { (void)row; out[0] = 0; return 0; }
+__attribute__((weak)) void fw_row_pick(unsigned row) { (void)row; }
+
 /* ---- value text ---- */
 static unsigned put_s(char *o, unsigned n, const char *s) { while (*s && n < 15u) o[n++] = *s++; o[n] = 0; return n; }
 static unsigned put_u(char *o, unsigned n, uint32_t v, unsigned min_digits)
@@ -104,7 +108,7 @@ void gp5_ui_page_turn(gp5_ui_page_t *p, int d)
     unsigned r;
     setup(p);
     if (!p->n || !d) return;
-    if (!p->adjusting) {                               /* pick a row (no wrap: the ends are felt) */
+    if (!p->adjusting || p->rows[p->cursor] >= GP5_UI_MENU_MIN) {   /* pick a row (no wrap: the ends are felt) */
         int c = (int)p->cursor + d;
         p->cursor = (uint8_t)(c < 0 ? 0 : c >= (int)p->n ? (int)p->n - 1 : c);
         return;
@@ -138,6 +142,7 @@ void gp5_ui_page_click(gp5_ui_page_t *p)
     setup(p);
     if (!p->n) return;
     r = p->rows[p->cursor];
+    if (r >= GP5_UI_MENU_MIN) { fw_row_pick(r); return; }        /* a menu row: the firmware decides */
     if (!p->adjusting && r != GP5_UI_PRESETS && (gp5_param_table[r].flags & GP5_P_READONLY)) return;
     p->adjusting = !p->adjusting;
 }
@@ -169,6 +174,14 @@ static void row_text(gp5_ui_page_t *p, unsigned r, unsigned sel, char *t)
             if ((int)k == gp5_preset_current() && gp5_preset_dirty()) v[i++] = '*';
             v[i] = 0;
         }
+    } else if (r >= GP5_UI_MENU_MIN) {                 /* a firmware menu row: its own label, and a way in */
+        unsigned m = fw_row_text(r, v);
+        v[m] = 0;
+        lab = v;                                       /* copied below, so the label lives here */
+        if (m) { for (i = 0; i < m; i++) t[n++] = (char)(p->upper && v[i] >= 'a' && v[i] <= 'z' ? v[i] - 32 : v[i]);
+                 t[n++] = '\t'; t[n++] = '>'; t[n] = 0; return; }
+        v[0] = 0;
+        lab = "";
     } else { lab = gp5_param_table[r].name; gp5_param_format(r, gp5_param(r), v); }
     for (i = 0; lab[i] && n < 17u; i++) t[n++] = (char)(p->upper && lab[i] >= 'a' && lab[i] <= 'z' ? lab[i] - 32 : lab[i]);
     t[n++] = '\t';

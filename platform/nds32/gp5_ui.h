@@ -28,8 +28,13 @@
 unsigned gp5_param_format(unsigned id, int32_t value, char *out);
 
 #define GP5_UI_PRESETS 0xFFu          /* a row id: the presets (manifest "presets": N) */
+/* Row ids from GP5_UI_MENU_MIN to GP5_UI_MENU_MAX belong to the firmware: it names them (fw_row_text) and
+ * hears the click (fw_row_pick), which is how a page can offer "enter this block" rows in front of the
+ * parameters themselves. */
+#define GP5_UI_MENU_MIN 0x80u
+#define GP5_UI_MENU_MAX 0xFEu
 #define GP5_UI_ROWS_MAX 48u
-#define GP5_UI_VISIBLE_MAX 8u
+#define GP5_UI_VISIBLE_MAX 3u
 
 typedef struct {
     uint32_t bg, ink, dim, accent, on_accent;          /* 0xRRGGBB */
@@ -56,6 +61,12 @@ typedef struct {
     uint8_t ready, shown_faded;
     uint8_t auto_rows[GP5_UI_ROWS_MAX];
 } gp5_ui_page_t;
+
+/* The firmware's side of a menu row (weak in gp5_ui.c: a firmware without menu rows needs neither).
+ * fw_row_text: the row's label, up to 15 characters and a NUL; returns its length (0: the row shows nothing).
+ * fw_row_pick: the row was clicked - change the page's rows, or move to another page. */
+unsigned fw_row_text(unsigned row, char *out);
+void fw_row_pick(unsigned row);
 
 void gp5_ui_page_turn(gp5_ui_page_t *p, int detents);   /* pick a row, or (adjusting) change its value */
 void gp5_ui_page_click(gp5_ui_page_t *p);               /* start / stop adjusting the row picked (read-only: no) */
