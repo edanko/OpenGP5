@@ -12,13 +12,33 @@
 #include "gp5_firmware.h"
 #include "gp5_params.h"
 #include "gp5_ui.h"
-#include "fonts/sans_16.h"
-#include "effect_maps.h"
+#include "fonts/sans_12.h"
 #include "effect_maps.h"
 
-static const uint8_t rows[] = { GP5_P_DST_GAIN, GP5_P_DST_TONE, GP5_P_DST_VOL, GP5_P_DST_ON, GP5_P_DLY_MIX, GP5_P_RVB_MIX };
-static const int16_t steps[] = { 5, 5, 5, 0, 5, 5 };
-static gp5_ui_page_t page = { .rows = rows, .n = 6, .steps = steps, .font = &gp5_font_sans_16, .row_h = 18, .upper = 1 };
+/* the page, in signal order: the input stage, the drive, the amp, the cabinet, and the three effects.
+ * Every slot's model comes first in its group, so the pedal itself can pick which effect is in each one. */
+static const uint8_t rows[] = {
+    GP5_P_NR_THRE,
+    GP5_P_PRE_MODEL, GP5_P_PRE_GAIN, GP5_P_PRE_VOL,
+    GP5_P_DST_MODEL, GP5_P_DST_ON, GP5_P_DST_GAIN, GP5_P_DST_TONE, GP5_P_DST_VOL,
+    GP5_P_AMP_MODEL, GP5_P_AMP_ON, GP5_P_AMP_GAIN, GP5_P_AMP_BASS, GP5_P_AMP_MID, GP5_P_AMP_TREBLE,
+    GP5_P_CAB_MODEL, GP5_P_CAB_ON,
+    GP5_P_MOD_MODEL, GP5_P_MOD_ON, GP5_P_MOD_DEPTH, GP5_P_MOD_RATE,
+    GP5_P_DLY_MODEL, GP5_P_DLY_ON, GP5_P_DLY_TIME, GP5_P_DLY_FB, GP5_P_DLY_MIX,
+    GP5_P_RVB_MODEL, GP5_P_RVB_ON, GP5_P_RVB_MIX, GP5_P_RVB_DECAY,
+};
+static const int16_t steps[] = {
+    5,
+    0, 5, 5,
+    0, 0, 5, 5, 5,
+    0, 0, 5, 5, 5, 5,
+    0, 0,
+    0, 0, 5, 10,
+    0, 0, 25, 5, 5,
+    0, 0, 5, 5,
+};
+static gp5_ui_page_t page = { .rows = rows, .n = (unsigned)(sizeof rows / sizeof rows[0]), .steps = steps,
+                              .font = &gp5_font_sans_12, .row_h = 13, .upper = 1 };
 
 static void show_on(void)
 {
@@ -57,23 +77,34 @@ void fw_midi(const uint8_t *m, unsigned n)
 
 int fw_draw(int force) { return gp5_ui_page_draw(&page, force); }
 
+/* the model names, from the catalogue (effect_maps.h), so the screen says "Rat", not "6" */
+static const char *const *model_names(unsigned id, int *count)
+{
+    switch (id) {
+    case GP5_P_DST_MODEL: *count = DST_MODELS; return dst_names;
+    case GP5_P_AMP_MODEL: *count = AMP_MODELS; return amp_names;
+    case GP5_P_CAB_MODEL: *count = CAB_MODELS; return cab_names;
+    case GP5_P_MOD_MODEL: *count = MOD_MODELS; return mod_names;
+    case GP5_P_DLY_MODEL: *count = DLY_MODELS; return dly_names;
+    case GP5_P_RVB_MODEL: *count = RVB_MODELS; return rvb_names;
+    case GP5_P_PRE_MODEL: *count = PRE_MODELS; return pre_names;
+    default: *count = 0; return 0;
+    }
+}
+
 int fw_param_text(unsigned id, int32_t v, char *t)
 {
     unsigned n = 0;
-    if (id == GP5_P_DST_MODEL) {                              /* the drive model's name */
-        static const char *const names[] = { "Green", "Yellow", "Super", "Smooth", "Plus",
-                                             "Crunch", "Rat", "Bender", "Face", "Bass" };
-        const char *s = names[v < 0 ? 0 : v > 9 ? 9 : v];
-        while (*s) t[n++] = *s++;
+    int count;
+    const char *const *names = model_names(id, &count);
+
+    if (names != 0) {                                         /* a model row: its name */
+        const char *s = names[v < 0 ? 0 : v >= count ? count - 1 : v];
+        while (*s && n < 15u) t[n++] = *s++;
         t[n] = 0;
         return 1;
     }
-    if (id == GP5_P_AMP_MODEL) {                              /* the amp model's number, for the screen */
-        int v2 = v < 0 ? 0 : v > 31 ? 31 : v;
-        t[n++] = (char)('0' + v2 / 10); t[n++] = (char)('0' + v2 % 10); t[n] = 0;
-        return 1;
-    }
-    if (id != GP5_P_MOD_RATE) return 0;                        /* "5.00 Hz" for the chorus rate */
+    if (id != GP5_P_MOD_RATE && id != GP5_P_PRE_RATE) return 0;   /* "5.00 Hz" for a rate */
     if (v >= 1000) t[n++] = (char)('0' + v / 1000);
     t[n++] = (char)('0' + v / 100 % 10); t[n++] = '.';
     t[n++] = (char)('0' + v / 10 % 10); t[n++] = (char)('0' + v % 10);

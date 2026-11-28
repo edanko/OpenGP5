@@ -6,16 +6,16 @@
  * and the knobs that model has are the ones the app edits (Gain / Tone / VOL, plus Blend, Bass and Treble on
  * the bass drive). A model without a Tone knob simply ignores it. */
 #define GP5_PARAMS(P, C)                                                                                       \
-    P(DST_MODEL,  "Drive Model", "DST",   0,    9,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
-    C(DST_ON,     "Drive",       "DST",   2, "Off|On", 1,              GP5_P_DSP)                               \
+    P(DST_MODEL,  "Drive", "DST",   0,    9,   0, GP5_U_CUSTOM,    GP5_P_DSP | GP5_P_PRESET)                \
+    C(DST_ON,    "Drive On",       "DST",   2, "Off|On", 1,              GP5_P_DSP)                               \
     P(DST_GAIN,   "Gain",        "DST",   0,  100,  40, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(DST_TONE,   "Tone",        "DST",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(DST_VOL,    "VOL",         "DST",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(DST_BLEND,  "Blend",       "DST",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(DST_BASS,   "Drive Bass",  "DST",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(DST_TREBLE, "Drive Trbl",  "DST",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
-    P(AMP_MODEL,  "Amp Model",   "Amp",   0,   31,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
-    C(AMP_ON,     "Amp",         "Amp",   2, "Off|On", 1,              GP5_P_DSP)                               \
+    P(AMP_MODEL,  "Amp",   "Amp",   0,   31,   0, GP5_U_CUSTOM,    GP5_P_DSP | GP5_P_PRESET)                \
+    C(AMP_ON,    "Amp On",         "Amp",   2, "Off|On", 1,              GP5_P_DSP)                               \
     P(AMP_GAIN,   "Amp Gain",    "Amp",   0,  100,  40, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(AMP_BASS,   "Bass",        "Amp",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(AMP_MID,    "Mid",         "Amp",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
@@ -23,11 +23,11 @@
     P(AMP_PRES,   "Presence",    "Amp",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     C(AMP_BRIGHT, "Bright",      "Amp",   2, "Off|On", 0,              GP5_P_DSP | GP5_P_PRESET)                \
     P(AMP_VOL,    "Amp VOL",     "Amp",   0,  100,  60, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
-    P(CAB_MODEL,  "Cab Model",   "Cab",   0,   19,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
-    C(CAB_ON,     "Cabinet",     "Cab",   2, "Off|On", 1,              GP5_P_DSP)                               \
+    P(CAB_MODEL,  "Cab",   "Cab",   0,   19,   0, GP5_U_CUSTOM,    GP5_P_DSP | GP5_P_PRESET)                \
+    C(CAB_ON,     "Cab On",         "Cab",   2, "Off|On", 1,              GP5_P_DSP)                               \
     P(CAB_VOL,    "Cab VOL",     "Cab",   0,  100,  80, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
-    P(MOD_MODEL,  "Mod Model",   "Mod",    0,  10,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
-    C(MOD_ON,     "Mod",         "Mod",    2, "Off|On", 1,             GP5_P_DSP)                               \
+    P(MOD_MODEL,  "Mod",   "Mod",    0,  10,   0, GP5_U_CUSTOM,    GP5_P_DSP | GP5_P_PRESET)                \
+    C(MOD_ON,    "Mod On",         "Mod",    2, "Off|On", 1,             GP5_P_DSP)                               \
     P(MOD_DEPTH,  "Depth",       "Mod",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(MOD_RATE,   "Rate",        "Mod",   10, 1000, 50, GP5_U_CUSTOM,  GP5_P_DSP | GP5_P_PRESET)                \
     P(MOD_TONE,   "Mod Tone",    "Mod",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
@@ -35,8 +35,8 @@
     P(MOD_FBACK,  "F.Back",      "Mod",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(MOD_VOL,    "Mod VOL",     "Mod",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(MOD_BIAS,   "Bias",        "Mod",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
-    P(DLY_MODEL,  "Delay Model", "Delay",   0,   9,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
-    C(DLY_ON,     "Delay",       "Delay",   2, "Off|On", 1,             GP5_P_DSP)                               \
+    P(DLY_MODEL,  "Delay", "Delay",   0,   9,   0, GP5_U_CUSTOM,    GP5_P_DSP | GP5_P_PRESET)                \
+    C(DLY_ON,    "Delay On",       "Delay",   2, "Off|On", 1,             GP5_P_DSP)                               \
     P(DLY_MIX,    "Delay Mix",   "Delay",   0, 100,  20, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(DLY_TIME,   "Time",        "Delay",  20,  700, 300, GP5_U_MS,     GP5_P_DSP | GP5_P_PRESET)                \
     P(DLY_FB,     "Feedback",    "Delay",   0, 100,  30, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
@@ -46,8 +46,8 @@
     P(DLY_SDEPTH, "S-Depth",     "Delay",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(DLY_SRATE,  "S-Rate",      "Delay",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(DLY_TRAIL,  "Trail",       "Delay",   0,   1,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
-    P(RVB_MODEL,  "Rev Model",   "Reverb",  0,   9,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
-    C(RVB_ON,     "Reverb",      "Reverb",  2, "Off|On", 1,             GP5_P_DSP)                               \
+    P(RVB_MODEL,  "Reverb",   "Reverb",  0,   9,   0, GP5_U_CUSTOM,    GP5_P_DSP | GP5_P_PRESET)                \
+    C(RVB_ON,    "Reverb On",      "Reverb",  2, "Off|On", 1,             GP5_P_DSP)                               \
     P(RVB_MIX,    "Reverb Mix",  "Reverb",  0, 100,  20, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(RVB_DECAY,  "Decay",       "Reverb",  0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(RVB_DAMP,   "Damp",        "Reverb",  0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
@@ -57,7 +57,7 @@
     P(NR_ON,      "Noise Gate",  "Input",   0,   1,   1, GP5_U_NONE,    GP5_P_DSP)                               \
     P(NR_THRE,    "Gate Thre",   "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(NR_DECAY,   "Gate Decay",  "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
-    P(PRE_MODEL,  "Pre Model",   "Input",   0,   6,   3, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
+    P(PRE_MODEL,  "Pre",   "Input",   0,   6,   3, GP5_U_CUSTOM,    GP5_P_DSP | GP5_P_PRESET)                \
     P(PRE_ON,     "Pre",         "Input",   0,   1,   1, GP5_U_NONE,    GP5_P_DSP)                               \
     P(PRE_GAIN,   "Pre Gain",    "Input",   0, 100,  20, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(PRE_VOL,    "Pre VOL",     "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \

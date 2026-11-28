@@ -121,6 +121,30 @@ static const int8_t rvb_app_map[10][8] = {
 #define MOD_MODELS 11
 #define DLY_MODELS 10
 #define RVB_MODELS 10
+static const char *const dst_names[] = {
+    "Green Drive", "Yellow Drive", "Super Drive", "Smooth Dist", "Plustortion", "Crunchist", "Black Tail", "Bend Fuzz", "Face Fuzz", "Bass Crusher",
+};
+static const char *const amp_names[] = {
+    "Tweed Lux", "Baseman Norm", "Black Twin", "Voxy 30HW Norm", "Jazz Clean", "Emperor Clean", "Superstar Clean", "Marshell 45", "Marshell 50 Jump", "Marshell 800", "Baseman Bright", "Voxy 30HW TB", "Superb Dual Drive", "Soloist 100 Crunch", "Dr. 38 Drive", "Hot Kitty Drive", "Tangerine R100", "Dizzle VH B", "Dizzle VH+ B", "Engle Saga 1", "Eddie 51", "Soloist 100 Lead", "Rector Dual V", "Rector Dual M", "Powerengle Lead", "Fryman HB 2", "Boger XT Red V", "Ampage Classic", "Voxy Bass", "Messe Bass 400", "Acoustic Preamp 1", "Acoustic Preamp 2",
+};
+static const char *const cab_names[] = {
+    "TWD 1x8", "Viblux 1x12", "Voks 1x12", "Dark Star 1x12", "TWD 2x12", "Double 2x12", "Star 2x12", "Jazz 2x12", "Voxy 2x12", "BritGN 2x12", "BritGN 4x12", "Boger 4x12", "Dizzy 4x12", "Halen 4x12", "Sol 4x12", "Dual 4x12", "Engle 4x12", "Tang 4x12", "B-man 2x10", "Ampage 4x10",
+};
+static const char *const mod_names[] = {
+    "Aozora Chorus", "Choruium B", "Jetter", "Jetter N", "Phaser 90", "Minivibe", "Pulser", "Shiver", "Helicopter", "Sine Trem", "Bias Trem",
+};
+static const char *const dly_names[] = {
+    "Pure Eko", "Analog Eko", "Slapback", "Sweetie", "Mag Eko", "Tube Eko", "Backmask", "Ring Eko", "Sweep Eko", "Ping Pong",
+};
+static const char *const rvb_names[] = {
+    "Studio", "Room", "Hall", "Church", "Large Plate", "Small Plate", "Spring", "Northstar", "Oceandeep", "Cloud",
+};
+static const char *const pre_names[] = {
+    "Comprosso", "Comparoma 4", "Enhancer", "Micro Boost", "Beefy Boost", "Toucher", "Crier", "Clean Octa", "Harmony", "Detune",
+};
+static const char *const nr_names[] = {
+    "AI Gate",
+};
 #define PRE_MODELS 10
 #define NR_MODELS 1
 

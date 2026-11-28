@@ -99,6 +99,17 @@ def main():
     out.append(f"#define MOD_MODELS {counts['MOD']}")
     out.append(f"#define DLY_MODELS {counts['DLY']}")
     out.append(f"#define RVB_MODELS {counts['RVB']}")
+    # the model names, for the pedal's own screen
+    for slot, ident, limit in (("DST", "dst_names", None), ("AMP", "amp_names", None),
+                               ("CAB", "cab_names", "cab"), ("MOD", "mod_names", None),
+                               ("DLY", "dly_names", None), ("RVB", "rvb_names", None),
+                               ("PRE", "pre_names", None), ("NR", "nr_names", None)):
+        titles = [e["title"] for e in slot_effects(cat, slot)]
+        if limit == "cab":
+            titles = titles[:20]                       # the catalogue's 20 modelled cabinets
+        out.append(f"static const char *const {ident}[] = {{")
+        out.append("    " + ", ".join(f'"{x}"' for x in titles) + ",")
+        out.append("};")
     out.append(f"#define PRE_MODELS {counts['PRE']}")
     out.append(f"#define NR_MODELS {counts['NR']}")
     out.append("")
