@@ -72,6 +72,16 @@ The honest recommendation is B for the *character* (it is the only route that ca
 by numbers) and A for the *structure* (biquad counts, shaper tables), with B's measurements deciding
 whether an A-based implementation is right.
 
+## What is ported so far
+
+- **DST (done)** — the ten drives in `firmwares/gp5fx/dsp/drive.h`, one table entry per model (gain range,
+  clipper shape and symmetry, coupling high-pass, tone network, output trim), with the catalogue's knob
+  order. Verified on the pedal through the DSP self-test: TS-808 19.6 % THD, Distortion+ 15.0 %, Rat
+  26.5 %, Fuzz Face 26.2 %, ODB-3 26.4 % (blend), and the TS-808 tone control 9.9 % -> 15.0 % harmonics,
+  all at full gain with the bypass at 0.0 %.
+- Next: CAB (real convolution from the model databank and the shared spectral engine), then AMP (32
+  gain-stage + tone-stack models), then EQ/MOD/DLY/RVB from the catalogue's parameter sets.
+
 ## What is in the repository meanwhile
 
 `firmwares/gp5fx` stays as a working, clearly-labelled reference chain so the app, the parameters and the

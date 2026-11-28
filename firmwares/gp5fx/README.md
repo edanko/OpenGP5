@@ -1,15 +1,50 @@
 # GP-5 FX
 
-**This is a reference chain, not Valeton's effects.** The overdrive, tone stack, cabinet, chorus, delay
-and reverb here are ordinary textbook designs, kept so the app, the parameters and the DSP link can be
-exercised end to end. Porting the real Valeton voice models is a separate, documented effort
-([docs/valeton-effects-port.md](../../docs/valeton-effects-port.md)).
+**Status: the DST slot is the pedal's real drive set; the rest is still a reference chain.** The ten
+drives below are the models the pedal offers, with their own controls and circuits
+([catalogue](../../docs/valeton-effect-catalogue.md)); the amp tone stack, cabinet, chorus, delay and
+reverb are still ordinary designs standing in until their slots are ported
+([plan](../../docs/valeton-effects-port.md)).
 
 A guitar chain for the pedal, controlled from the Valeton app (or the screen, the knobs and MIDI):
 
     overdrive -> amp tone stack -> cabinet -> chorus -> delay -> reverb
 
-| control | does |
+## The DST slot: ten real drive models
+
+| model | circuit modelled | knobs |
+|---|---|---|
+| Green Drive | Ibanez TS-808 | Gain, Tone, VOL |
+| Yellow Drive | Boss OD-1 | Gain, VOL |
+| Super Drive | Boss SD-1 (MIJ) | Gain, Tone, VOL |
+| Smooth Dist | Boss DS-1 (MIJ) | Gain, Tone, VOL |
+| Plustortion | MXR Distortion+ | Gain, VOL |
+| Crunchist | MI Audio Crunch Box | Gain, Tone, VOL |
+| Black Tail | ProCo Rat (LM308) | Gain, Filter, VOL |
+| Bend Fuzz | Tone Bender Mk II | Fuzz, VOL |
+| Face Fuzz | Fuzz Face (germanium) | Fuzz, VOL |
+| Bass Crusher | Boss ODB-3 | Gain, Blend, VOL, Bass, Treble |
+
+`Drive Model` picks one (0–9); each model's gain range, clipper shape and symmetry, coupling high-pass
+and tone network are its own (`dsp/drive.h`), so the ten sound and respond differently — measured on the
+pedal: TS-808 19.6 % THD at full gain, Distortion+ 15.0 %, Rat 26.5 %, Fuzz Face 26.2 %, ODB-3 26.4 %
+with its clean blend, and the TS-808's tone control moves harmonics from 9.9 % (dark) to 15.0 % (bright).
+
+## How the app's blocks map
+
+The preset record has one block per chain slot (catalogue order: gate, pre, **drive**, **amp**, cab, eq,
+**mod**, **delay**, **reverb**). `fw_app_param()` in `nds32/firmware.c` maps them, per model where the knob
+order differs:
+
+| app block | parameters | our parameters |
+|---|---|---|
+| 2 (drive) | per model, catalogue order | Gain/Tone or Filter/Fuzz, VOL, Blend, Bass, Treble |
+| 3 (amp) | 3, 4, 5 | Bass, Mid, Treble |
+| 6 (mod) | 0, 1, 7 | chorus rate (Hz), depth, mix |
+| 7 (delay) | 0, 1, 7 | time (ms), feedback, mix |
+| 8 (reverb) | 0 | reverb mix |
+
+## Controls
 |---|---|
 | turn PARA | pick a row: drive, tone, level, overdrive on/off, delay mix, reverb mix |
 | click PARA | adjust the row picked (turn to change, click again when done) |

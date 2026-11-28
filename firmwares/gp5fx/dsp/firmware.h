@@ -8,7 +8,8 @@
  * rest in ordinary variables. The DSP has about 278,000 cycles per 64-sample block; this
  * chain uses a small part of that.
  */
-#include "gp5_math.h"
+#include "util.h"
+#include "drive.h"
 
 #define SR            ((float)GP5_SAMPLE_RATE)
 #define AMP_CLIP      0.9999f                  /* the chain works in -1 .. 1 and clips at the end */
@@ -26,8 +27,6 @@ static float bq(biquad *f, float x)
     f->z2 = f->b2 * x - f->a2 * y;
     return y;
 }
-
-static float clampi(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
 
 /* per-sample glide towards a target (mixes, gains and the delay time) */
 static float slew(float now, float target, float step)
@@ -74,30 +73,20 @@ static void eq_peak(biquad *f, float db, float f0, float q)
     f->a2 = (1.0f - alpha / A) / a0;
 }
 
-/* ------------------------------------------------------------------------------------ overdrive */
+/* ------------------------------------------------------------------------------------ DST: the drive slot */
 
-#define OD_CLIP 0.5f                            /* the clip's output scale: keeps the sum inside +-1 later */
+static struct drive_state drive;
+static unsigned dst_on = 1;
+static int dst_model = DRIVE_GREEN;
 
-static float od_gain_now = 1.0f, od_gain_target = 1.0f;
-static float od_level_now = 0.6f, od_level_target = 0.6f;
-static float tone_k = 0.5f;                     /* one-pole low-pass coefficient for Tone */
-static float od_dc_in, od_dc_out;               /* DC blocker after the asymmetric clip */
-static float od_lp;
-
-/* a smooth soft clip without a library call: tanh's Pade approximant, monotonic and odd */
-static float soft_clip(float x)
+/* call when the model or the Tone knob changes: the model's filters and tone corner are precomputed */
+static void drive_setup(void)
 {
-    float x2 = x * x;
-    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
-}
-
-static float od_process(float x)
-{
-    float y = soft_clip(od_gain_now * x) - soft_clip(-od_gain_now * x * 0.6f) * 0.5f;   /* asymmetric */
-    od_dc_out = y - od_dc_in + 0.995f * od_dc_out;                                        /* no DC offset */
-    od_dc_in = y;
-    od_lp += tone_k * (od_dc_out - od_lp);
-    return (od_dc_out * 0.65f + od_lp * 0.35f) * od_level_now;
+    int m = (int)gp5_param(GP5_P_DST_MODEL);
+    if (m < 0) m = 0;
+    if (m >= DRIVE_MODELS) m = DRIVE_MODELS - 1;
+    dst_model = m;
+    drive_configure(&drive, dst_model, (float)gp5_param(GP5_P_DST_TONE));
 }
 
 /* ------------------------------------------------------------------------------------ amp and cabinet */
@@ -213,32 +202,19 @@ static float reverb_process(float x)
 
 static float ch_mix_target, ch_mix_step, dl_mix_now, dl_mix_target, dl_mix_step;
 static float rv_mix_now, rv_mix_target, rv_mix_step;
-static float od_gain_step, od_level_step;
 static float dl_len_step, dl_fb_step;
-static unsigned od_on_now;
 
 static void set_eq(void)
 {
-    eq_low_shelf(&eq_bass, ((float)gp5_param(GP5_P_BASS) - 50.0f) * 0.24f, 120.0f);
-    eq_peak(&eq_mid, ((float)gp5_param(GP5_P_MID) - 50.0f) * 0.24f, 800.0f, 0.9f);
-    eq_high_shelf(&eq_treble, ((float)gp5_param(GP5_P_TREBLE) - 50.0f) * 0.24f, 3000.0f);
+    eq_low_shelf(&eq_bass, ((float)gp5_param(GP5_P_AMP_BASS) - 50.0f) * 0.24f, 120.0f);
+    eq_peak(&eq_mid, ((float)gp5_param(GP5_P_AMP_MID) - 50.0f) * 0.24f, 800.0f, 0.9f);
+    eq_high_shelf(&eq_treble, ((float)gp5_param(GP5_P_AMP_TREBLE) - 50.0f) * 0.24f, 3000.0f);
 }
 
 static void set_rates(void)
 {
     float sms = SLEW_MS * 0.001f * SR;                         /* samples in the glide */
 
-    od_gain_target = expf((float)gp5_param(GP5_P_DRIVE) * 0.0369f);             /* 1 .. 40 */
-    od_level_target = (float)gp5_param(GP5_P_LEVEL) * 0.01f;
-    od_gain_step = fabsf(od_gain_target - od_gain_now) / sms;
-    if (od_gain_step < 0.00001f) od_gain_step = 0.00001f;
-    od_level_step = fabsf(od_level_target - od_level_now) / sms;
-    if (od_level_step < 0.00001f) od_level_step = 0.00001f;
-
-    {
-        float f = 700.0f * powf(10.0f, (float)gp5_param(GP5_P_TONE) * 0.0116f);  /* 0.7 .. 7 kHz */
-        tone_k = 1.0f - expf(-2.0f * GP5_PI * f / SR);
-    }
     cab_lp_k = 1.0f - expf(-2.0f * GP5_PI * 4200.0f / SR);
     cab_hp_k = 1.0f - expf(-2.0f * GP5_PI * 70.0f / SR);
 
@@ -280,7 +256,7 @@ static void chain_reset(void)                                   /* clear every f
     for (i = 0; i < RV_C4; i++) rv_c4[i] = 0;
     for (i = 0; i < RV_A1; i++) rv_a1[i] = 0;
     for (i = 0; i < RV_A2; i++) rv_a2[i] = 0;
-    od_dc_in = od_dc_out = od_lp = 0.0f;
+    drive = (struct drive_state){ 0 };
     eq_bass.z1 = eq_bass.z2 = eq_mid.z1 = eq_mid.z2 = eq_treble.z1 = eq_treble.z2 = 0.0f;
     cab_lp1 = cab_lp2 = cab_hp = 0.0f;
     rv_store1 = rv_store2 = rv_store3 = rv_store4 = 0.0f;
@@ -291,10 +267,11 @@ static void chain_reset(void)                                   /* clear every f
 static void fw_init(void)
 {
     chain_reset();
-    od_on_now = (unsigned)gp5_param(GP5_P_OD_ON);
+    dst_on = (unsigned)gp5_param(GP5_P_DST_ON);
+    drive_setup();
     set_eq();
     set_rates();
-    od_gain_now = od_gain_target; od_level_now = od_level_target;
+
     dl_len_now = dl_len_target; dl_fb_now = dl_fb_target;
     dl_mix_now = dl_mix_target; rv_mix_now = rv_mix_target; ch_mix_now = ch_mix_target;
 }
@@ -302,9 +279,10 @@ static void fw_init(void)
 static void fw_param(uint32_t id, int32_t value)
 {
     (void)value;
-    if (id == GP5_P_BASS || id == GP5_P_MID || id == GP5_P_TREBLE) set_eq();
+    if (id == GP5_P_AMP_BASS || id == GP5_P_AMP_MID || id == GP5_P_AMP_TREBLE) set_eq();
     else set_rates();
-    if (id == GP5_P_OD_ON) od_on_now = (unsigned)gp5_param(GP5_P_OD_ON);
+    if (id == GP5_P_DST_ON) dst_on = (unsigned)gp5_param(GP5_P_DST_ON);
+    else if (id == GP5_P_DST_MODEL || id == GP5_P_DST_TONE) drive_setup();
 }
 
 /* one sample through the whole chain (fw_process and the self-test below share it) */
@@ -312,9 +290,11 @@ static float chain_sample(float x)
 {
     float wet, y;
 
-    od_gain_now = slew(od_gain_now, od_gain_target, od_gain_step);
-    od_level_now = slew(od_level_now, od_level_target, od_level_step);
-    x = od_on_now ? od_process(x) : x;
+    if (dst_on)
+        x = drive_sample(&drive, dst_model, x,
+                         (float)gp5_param(GP5_P_DST_GAIN), (float)gp5_param(GP5_P_DST_TONE),
+                         (float)gp5_param(GP5_P_DST_VOL), (float)gp5_param(GP5_P_DST_BLEND),
+                         (float)gp5_param(GP5_P_DST_BASS), (float)gp5_param(GP5_P_DST_TREBLE));
 
     x = bq(&eq_bass, x);
     x = bq(&eq_mid, x);
@@ -384,6 +364,7 @@ static int self_test(void)
     float in2 = 0.0f, out2 = 0.0f;
 
     chain_reset();                                               /* no reverb tail or delay from the audio path */
+    drive_setup();                                               /* the reset clears the drive's coefficients too */
     /* run two windows' worth and measure the second: filters and the glides have settled by then */
     for (i = 0; i < 2u * TEST_N; i++) {
         float x = 0.25f * sinf(2.0f * GP5_PI * (float)k0 * (float)i / (float)TEST_N);
