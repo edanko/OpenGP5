@@ -148,6 +148,13 @@ static void send_current_patch(struct valeton_app *a)
     send_payload(a, 0x01u, 0u, payload, sizeof payload);
 }
 
+/* a little-endian u32 at byte offset i of the request's arguments */
+static uint32_t arg_u32(const struct valeton_frame *f, unsigned i)
+{
+    return (uint32_t)f->args[i] | ((uint32_t)f->args[i + 1] << 8)
+         | ((uint32_t)f->args[i + 2] << 16) | ((uint32_t)f->args[i + 3] << 24);
+}
+
 /* The app writes a 32-bit patch number; the reply is the stock pedal's status pair. */
 /* block u32, param u32, value float32 LE -- the capture's 0x48 argument layout. */
 static void handle_change_param(struct valeton_app *a, const struct valeton_frame *f)
@@ -187,6 +194,20 @@ void valeton_app_set_param_hook(struct valeton_app *a, valeton_param_fn fn, void
     a->param_ctx = ctx;
 }
 
+void valeton_app_set_effect_hook(struct valeton_app *a, valeton_effect_fn fn, void *ctx)
+{
+    if (a == 0) return;
+    a->effect = fn;
+    a->effect_ctx = ctx;
+}
+
+void valeton_app_set_block_hook(struct valeton_app *a, valeton_block_fn fn, void *ctx)
+{
+    if (a == 0) return;
+    a->block = fn;
+    a->block_ctx = ctx;
+}
+
 void valeton_app_init(struct valeton_app *a, valeton_send_fn send, void *ctx)
 {
     if (a == 0)
@@ -196,6 +217,10 @@ void valeton_app_init(struct valeton_app *a, valeton_send_fn send, void *ctx)
     a->ctx = ctx;
     a->param = 0;
     a->param_ctx = 0;
+    a->effect = 0;
+    a->effect_ctx = 0;
+    a->block = 0;
+    a->block_ctx = 0;
 }
 
 int valeton_app_handle(struct valeton_app *a, const struct valeton_frame *f)
@@ -247,11 +272,15 @@ int valeton_app_handle(struct valeton_app *a, const struct valeton_frame *f)
     case VALETON_CMD_CHANGE_PARAM:
         handle_change_param(a, f);
         break;
-    case VALETON_CMD_CHANGE_EFFECT:
+    case VALETON_CMD_CHANGE_EFFECT:              /* block u32, block u32, effect id u32 */
+        if (f->nargs >= 12u && a->effect)
+            a->effect(a->effect_ctx, arg_u32(f, 0), arg_u32(f, 8));
         send_status(a, VALETON_CMD_STATUS, 0x00u);
         send_ack(a);
         break;
-    case VALETON_CMD_TOGGLE_BLOCK:
+    case VALETON_CMD_TOGGLE_BLOCK:               /* block u32, on/off u32 */
+        if (f->nargs >= 8u && a->block)
+            a->block(a->block_ctx, arg_u32(f, 0), arg_u32(f, 4) != 0u);
         send_ack(a);
         break;
     case VALETON_CMD_OPEN_CHECK:

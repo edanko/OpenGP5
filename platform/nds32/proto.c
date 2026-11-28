@@ -75,10 +75,24 @@ static void valeton_param(void *ctx, unsigned block, unsigned param, float value
     (void)fw_app_param(block, param, value);
 }
 
+static void valeton_effect(void *ctx, unsigned block, uint32_t effect_id)
+{
+    (void)ctx;
+    (void)fw_app_effect(block, effect_id);
+}
+
+static void valeton_block(void *ctx, unsigned block, unsigned on)
+{
+    (void)ctx;
+    (void)fw_app_block_on(block, on);
+}
+
 void proto_init(void)
 {
     valeton_app_init(&valeton, valeton_send, 0);
     valeton_app_set_param_hook(&valeton, valeton_param, 0);
+    valeton_app_set_effect_hook(&valeton, valeton_effect, 0);
+    valeton_app_set_block_hook(&valeton, valeton_block, 0);
 }
 
 

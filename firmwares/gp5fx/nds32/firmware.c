@@ -95,6 +95,52 @@ static int32_t scaled(float value, int32_t lo, int32_t hi)
     return v < lo ? lo : v > hi ? hi : v;
 }
 
+/* the effect id the app sent for a block -> our model index, or -1 when the id is not in that slot */
+static int model_of(const uint32_t *ids, int count, uint32_t id)
+{
+    int i;
+    for (i = 0; i < count; i++)
+        if (ids[i] == id) return i;
+    return -1;
+}
+
+/* The app picked an effect for a block (command 0x47). Blocks 2, 3 and 4 are the drive, amp and cab
+ * slots; their effect ids are the catalogue's, so the model index is a table lookup. */
+int fw_app_effect(unsigned block, uint32_t effect_id)
+{
+    int m;
+    switch (block) {
+    case 2:
+        m = model_of(dst_fxid, DST_MODELS, effect_id);
+        if (m < 0) return 0;
+        gp5_param_set(GP5_P_DST_MODEL, m);
+        return 1;
+    case 3:
+        m = model_of(amp_fxid, AMP_MODELS, effect_id);
+        if (m < 0) return 0;
+        gp5_param_set(GP5_P_AMP_MODEL, m);
+        return 1;
+    case 4:
+        m = model_of(cab_fxid, CAB_FXIDS, effect_id);
+        if (m < 0 || m >= CAB_MODELS) return 0;     /* the User IR slots have no model yet */
+        gp5_param_set(GP5_P_CAB_MODEL, m);
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/* The app switched a block on or off (command 0x49): the drive, amp and cabinet blocks have that switch. */
+int fw_app_block_on(unsigned block, unsigned on)
+{
+    switch (block) {
+    case 2: gp5_param_set(GP5_P_DST_ON, on ? 1 : 0); return 1;
+    case 3: gp5_param_set(GP5_P_AMP_ON, on ? 1 : 0); return 1;
+    case 4: gp5_param_set(GP5_P_CAB_ON, on ? 1 : 0); return 1;
+    default: return 0;
+    }
+}
+
 int fw_app_param(unsigned block, unsigned param, float value)
 {
     switch (block) {

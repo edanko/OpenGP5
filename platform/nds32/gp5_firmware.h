@@ -58,6 +58,11 @@ int fw_param_set(uint32_t id, uint32_t value);
  * (gp5_param_set) and returns 1 when the write meant something; 0 (the default) ignores it. */
 int fw_app_param(unsigned block, unsigned param, float value);
 
+/* The app picked an effect for a block (command 0x47) or switched a block on/off (0x49). A firmware
+ * maps the effect id onto its own model; returning 0 means "not mine" and the app sees the normal ack. */
+int fw_app_effect(unsigned block, uint32_t effect_id);
+int fw_app_block_on(unsigned block, unsigned on);
+
 /* ---- provided by the platform (1.0) ---- */
 unsigned gp5_knob(void);                  /* the volume knob, 0..255 (filtered) */
 void gp5_level_own(int own);              /* 1: the firmware sets the output level (gp5_level_set); 0 (the default):

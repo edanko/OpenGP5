@@ -71,6 +71,20 @@ def main():
     out.append(f"#define DST_MODELS {counts['DST']}")
     out.append(f"#define AMP_MODELS {counts['AMP']}")
     out.append("")
+    # the effect ids the app sends with "change effect in block" (0x47), one per model in the same order
+    for slot, ident in (("DST", "dst_fxid"), ("AMP", "amp_fxid"), ("CAB", "cab_fxid")):
+        ids = [e["fxid"] for e in slot_effects(cat, slot)]
+        out.append(f"static const uint32_t {ident}[{len(ids)}] = {{")
+        out.append("    " + ", ".join(f"0x{i:08X}u" for i in ids))
+        out.append("};")
+        out.append("")
+        if slot == "CAB":
+            # the catalogue has 20 modelled cabinets plus 20 "User IR" slots; only the modelled ones
+            # exist in the firmware's cab table, so both counts are named here
+            out.append(f"#define CAB_FXIDS {len(ids)}")
+            out.append("#define CAB_MODELS 20")
+            out.append("")
+    out.append("")
     out.append("#endif /* GP5FX_EFFECT_MAPS_H */")
     OUT.write_text("\n".join(out) + "\n")
     print(f"{OUT}: {counts['DST']} drive map rows, {counts['AMP']} amp map rows")
