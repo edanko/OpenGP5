@@ -26,6 +26,14 @@
     P(CAB_MODEL,  "Cab",   "Cab",   0,   19,   0, GP5_U_CUSTOM,    GP5_P_DSP | GP5_P_PRESET)                \
     C(CAB_ON,     "Cab On",         "Cab",   2, "Off|On", 1,              GP5_P_DSP)                               \
     P(CAB_VOL,    "Cab VOL",     "Cab",   0,  100,  80, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(EQ_MODEL,   "EQ",          "EQ",      0,   4,   0, GP5_U_CUSTOM,  GP5_P_DSP | GP5_P_PRESET)                 \
+    P(EQ_ON,      "EQ On",       "EQ",      0,   1,   1, GP5_U_NONE,    GP5_P_DSP)                               \
+    P(EQ_B1,      "EQ 1",        "EQ",      0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                 \
+    P(EQ_B2,      "EQ 2",        "EQ",      0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                 \
+    P(EQ_B3,      "EQ 3",        "EQ",      0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                 \
+    P(EQ_B4,      "EQ 4",        "EQ",      0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                 \
+    P(EQ_B5,      "EQ 5",        "EQ",      0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                 \
+    P(EQ_VOL,     "EQ VOL",      "EQ",      0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(MOD_MODEL,  "Mod",   "Mod",    0,  10,   0, GP5_U_CUSTOM,    GP5_P_DSP | GP5_P_PRESET)                \
     C(MOD_ON,    "Mod On",         "Mod",    2, "Off|On", 1,             GP5_P_DSP)                               \
     P(MOD_DEPTH,  "Depth",       "Mod",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \

@@ -73,6 +73,15 @@ static const int8_t amp_app_map[32][8] = {
     /* Acoustic Preamp 2 */ {              GP5_P_AMP_VOL,           GP5_P_AMP_TREBLE,                         -1,                         -1,                         -1,                         -1,                         -1,                         -1 },
 };
 
+/* block 5: EQ, 5 models */
+static const int8_t eq_app_map[5][8] = {
+    /* Guitar EQ 1      */ {                GP5_P_EQ_B1,                GP5_P_EQ_B2,                GP5_P_EQ_B3,                GP5_P_EQ_B4,                GP5_P_EQ_B5,               GP5_P_EQ_VOL,                         -1,                         -1 },
+    /* Guitar EQ 2      */ {                GP5_P_EQ_B1,                GP5_P_EQ_B2,                GP5_P_EQ_B3,                GP5_P_EQ_B4,                GP5_P_EQ_B5,               GP5_P_EQ_VOL,                         -1,                         -1 },
+    /* Bass EQ 1        */ {                GP5_P_EQ_B1,                GP5_P_EQ_B2,                GP5_P_EQ_B3,                GP5_P_EQ_B4,                GP5_P_EQ_B5,               GP5_P_EQ_VOL,                         -1,                         -1 },
+    /* Bass EQ 2        */ {                GP5_P_EQ_B1,                GP5_P_EQ_B2,                GP5_P_EQ_B3,                GP5_P_EQ_B4,                GP5_P_EQ_B5,               GP5_P_EQ_VOL,                         -1,                         -1 },
+    /* V-EQ             */ {                GP5_P_EQ_B1,                GP5_P_EQ_B2,                GP5_P_EQ_B3,                GP5_P_EQ_B4,                GP5_P_EQ_B5,                         -1,                         -1,                         -1 },
+};
+
 /* block 6: MOD, 11 models */
 static const int8_t mod_app_map[11][8] = {
     /* Aozora Chorus    */ {            GP5_P_MOD_DEPTH,             GP5_P_MOD_RATE,             GP5_P_MOD_TONE,                         -1,                         -1,                         -1,                         -1,                         -1 },
@@ -145,7 +154,11 @@ static const char *const pre_names[] = {
 static const char *const nr_names[] = {
     "AI Gate",
 };
+static const char *const eq_names[] = {
+    "Guitar EQ 1", "Guitar EQ 2", "Bass EQ 1", "Bass EQ 2", "V-EQ",
+};
 #define PRE_MODELS 10
+#define EQ_MODELS 5
 #define NR_MODELS 1
 
 static const uint32_t dst_fxid[10] = {
@@ -181,6 +194,10 @@ static const uint32_t pre_fxid[10] = {
 
 static const uint32_t nr_fxid[1] = {
     0x0000001Bu
+};
+
+static const uint32_t eq_fxid[5] = {
+    0x01000035u, 0x01000036u, 0x01000039u, 0x0100003Au, 0x0100003Cu
 };
 
 

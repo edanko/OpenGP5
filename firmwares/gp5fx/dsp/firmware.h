@@ -12,6 +12,7 @@
 #include "drive.h"
 #include "amp.h"
 #include "cab.h"
+#include "eq.h"
 #include "mod.h"
 #include "dly.h"
 #include "rev.h"
@@ -23,6 +24,24 @@
 #define SLEW_MS       8.0f                     /* settings glide over this long, so changes do not click */
 
 /* ------------------------------------------------------------------------------------ small helpers */
+
+/* ------------------------------------------------------------------------------------ EQ: the graphic equaliser */
+
+static struct eq_state eq;
+static unsigned eq_on = 1;
+static unsigned eq_retune;
+
+static void eq_setup(void)
+{
+    float db[EQ_BANDS];
+    int m = (int)gp5_param(GP5_P_EQ_MODEL);
+    unsigned i;
+    if (m < 0) m = 0;
+    if (m >= EQ_MODELS) m = EQ_MODELS - 1;
+    for (i = 0; i < EQ_BANDS; i++)
+        db[i] = ((float)gp5_param(GP5_P_EQ_B1 + i) - 50.0f) * 0.5f;      /* 0..100 reads -25..+25 dB */
+    eq_configure(&eq, m, db, (float)gp5_param(GP5_P_EQ_VOL));
+}
 
 /* ------------------------------------------------------------------------------------ input: the gate and the PRE slot */
 
@@ -210,6 +229,7 @@ static void chain_reset(void)                                   /* clear every f
 {
     unsigned i;
     mod = (struct mod_state){ 0 };
+    eq = (struct eq_state){ 0 };
     gate = (struct gate_state){ 0 };
     pre = (struct pre_state){ 0 };
     for (i = 0; i < PITCH_WIN * 2u; i++) pitch_line[i] = 0.0f;
@@ -238,9 +258,10 @@ static void fw_init(void)
     rev_setup();
     nr_setup();
     pre_setup();
+    eq_setup();
     set_rates();
     dst_retune = amp_retune = cab_retune = mod_retune = dly_retune = rvb_retune = 0;
-    nr_retune = pre_retune = 0;
+    nr_retune = pre_retune = eq_retune = 0;
 
 }
 
@@ -263,6 +284,8 @@ static void fw_param(uint32_t id, int32_t value)
     else if (id == GP5_P_RVB_MODEL || id == GP5_P_RVB_MIX || id == GP5_P_RVB_DECAY ||
              id == GP5_P_RVB_DAMP || id == GP5_P_RVB_PREDLY || id == GP5_P_RVB_MOD ||
              id == GP5_P_RVB_TRAIL) rvb_retune = 1;
+    if (id == GP5_P_EQ_ON) eq_on = (unsigned)gp5_param(GP5_P_EQ_ON);
+    else if (id >= GP5_P_EQ_MODEL && id <= GP5_P_EQ_VOL) eq_retune = 1;
     if (id == GP5_P_DLY_ON) dly_on = (unsigned)gp5_param(GP5_P_DLY_ON);
     else if (id == GP5_P_DLY_MODEL || id == GP5_P_DLY_MIX || id == GP5_P_DLY_TIME ||
              id == GP5_P_DLY_FB || id == GP5_P_DLY_TONE || id == GP5_P_DLY_RMIX ||
@@ -298,6 +321,7 @@ static float chain_sample(float x)
         x = amp_sample(&amp, amp_model, x, pv[GP5_P_AMP_GAIN], pv[GP5_P_AMP_VOL]);
     if (cab_on) x = cab_sample(&cab, x);
 
+    if (eq_on) x = eq_sample(&eq, x);
     if (mod_on) x = mod_sample(&mod, mod_model, x);
 
     if (dly_on) x = dly_sample(&dly, dly_model, x, dl_buf, &dl_pos);
@@ -321,6 +345,7 @@ static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
     if (amp_retune) { amp_setup(); amp_retune = 0; }
     if (cab_retune) { cab_setup(); cab_retune = 0; }
     if (mod_retune) { mod_setup(); mod_retune = 0; }
+    if (eq_retune) { eq_setup(); eq_retune = 0; }
     if (dly_retune) { dly_setup(); dly_retune = 0; }
     if (rvb_retune) { rev_setup(); rvb_retune = 0; }
     if (nr_retune) { nr_setup(); nr_retune = 0; }

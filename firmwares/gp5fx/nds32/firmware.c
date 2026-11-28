@@ -23,6 +23,7 @@ static const uint8_t rows[] = {
     GP5_P_DST_MODEL, GP5_P_DST_ON, GP5_P_DST_GAIN, GP5_P_DST_TONE, GP5_P_DST_VOL,
     GP5_P_AMP_MODEL, GP5_P_AMP_ON, GP5_P_AMP_GAIN, GP5_P_AMP_BASS, GP5_P_AMP_MID, GP5_P_AMP_TREBLE,
     GP5_P_CAB_MODEL, GP5_P_CAB_ON,
+    GP5_P_EQ_MODEL, GP5_P_EQ_ON, GP5_P_EQ_B1, GP5_P_EQ_B2, GP5_P_EQ_B3, GP5_P_EQ_B4, GP5_P_EQ_B5, GP5_P_EQ_VOL,
     GP5_P_MOD_MODEL, GP5_P_MOD_ON, GP5_P_MOD_DEPTH, GP5_P_MOD_RATE,
     GP5_P_DLY_MODEL, GP5_P_DLY_ON, GP5_P_DLY_TIME, GP5_P_DLY_FB, GP5_P_DLY_MIX,
     GP5_P_RVB_MODEL, GP5_P_RVB_ON, GP5_P_RVB_MIX, GP5_P_RVB_DECAY,
@@ -33,6 +34,7 @@ static const int16_t steps[] = {
     0, 0, 5, 5, 5,
     0, 0, 5, 5, 5, 5,
     0, 0,
+    0, 0, 5, 5, 5, 5, 5, 5,
     0, 0, 5, 10,
     0, 0, 25, 5, 5,
     0, 0, 5, 5,
@@ -88,6 +90,7 @@ static const char *const *model_names(unsigned id, int *count)
     case GP5_P_DLY_MODEL: *count = DLY_MODELS; return dly_names;
     case GP5_P_RVB_MODEL: *count = RVB_MODELS; return rvb_names;
     case GP5_P_PRE_MODEL: *count = PRE_MODELS; return pre_names;
+    case GP5_P_EQ_MODEL: *count = EQ_MODELS; return eq_names;
     default: *count = 0; return 0;
     }
 }
@@ -171,6 +174,12 @@ int fw_app_effect(unsigned block, uint32_t effect_id)
         gp5_param_set(GP5_P_CAB_MODEL, m);
         gp5_app_patch_effect(2u, effect_id);
         return 1;
+    case 5:
+        m = model_of(eq_fxid, EQ_MODELS, effect_id);
+        if (m < 0) return 0;
+        gp5_param_set(GP5_P_EQ_MODEL, m);
+        gp5_app_patch_effect(3u, effect_id);
+        return 1;
     case 6:
         m = model_of(mod_fxid, MOD_MODELS, effect_id);
         if (m < 0) return 0;
@@ -203,6 +212,7 @@ int fw_app_block_on(unsigned block, unsigned on)
     case 2: gp5_param_set(GP5_P_DST_ON, on ? 1 : 0); return 1;
     case 3: gp5_param_set(GP5_P_AMP_ON, on ? 1 : 0); return 1;
     case 4: gp5_param_set(GP5_P_CAB_ON, on ? 1 : 0); return 1;
+    case 5: gp5_param_set(GP5_P_EQ_ON, on ? 1 : 0); return 1;
     case 6: gp5_param_set(GP5_P_MOD_ON, on ? 1 : 0); return 1;
     case 7: gp5_param_set(GP5_P_DLY_ON, on ? 1 : 0); return 1;
     case 8: gp5_param_set(GP5_P_RVB_ON, on ? 1 : 0); return 1;
@@ -265,6 +275,16 @@ int fw_app_param(unsigned block, unsigned param, float value)
     case 4:                                                   /* CAB: the cabinet's volume */
         if (param == 0u) { gp5_param_set(GP5_P_CAB_VOL, scaled(value, 0, 100)); return 1; }
         return 0;
+    case 5: {                                                 /* EQ: the graphic equaliser, per model */
+        int model = (int)gp5_param(GP5_P_EQ_MODEL);
+        int id;
+        if (model < 0 || model >= EQ_MODELS || param >= 8u) return 0;
+        id = eq_app_map[model][param];
+        if (id < 0) return 0;
+        if (id == GP5_P_EQ_VOL) gp5_param_set((unsigned)id, scaled(value, 0, 100));
+        else gp5_param_set((unsigned)id, scaled(value + 50.0f, 0, 100));   /* the app sends -50..+50 dB */
+        return 1;
+    }
     case 6: {                                                 /* MOD: the modulation slot, per model */
         int model = (int)gp5_param(GP5_P_MOD_MODEL);
         int id;

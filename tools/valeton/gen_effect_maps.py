@@ -66,8 +66,12 @@ PITCH_OVERRIDES = {
                    "h-vol": "GP5_P_PRE_HVOL", "l-vol": "GP5_P_PRE_LVOL"},
     "Detune":     {"detune": "GP5_P_PRE_DET", "wet": "GP5_P_PRE_HVOL"},
 }
+# the EQ's controls are named after their frequency, and the same frequency can be a different band in a
+# different model (800 Hz is band 3 of Guitar EQ 1 and band 4 of Bass EQ 2), so EQ maps by position: the
+# catalogue lists the bands in ascending order, then VOL where the model has one.
+EQ_BANDS = ["GP5_P_EQ_B1", "GP5_P_EQ_B2", "GP5_P_EQ_B3", "GP5_P_EQ_B4", "GP5_P_EQ_B5"]
 SLOTS = {"NR": (0, 1, NR_MAP), "PRE": (1, 8, PRE_MAP), "DST": (2, 6, NAME_MAP), "AMP": (3, 8, AMP_MAP),
-         "MOD": (6, 8, MOD_MAP), "DLY": (7, 8, DLY_MAP), "RVB": (8, 8, RVB_MAP)}
+         "EQ": (5, 8, {}), "MOD": (6, 8, MOD_MAP), "DLY": (7, 8, DLY_MAP), "RVB": (8, 8, RVB_MAP)}
 
 
 def slot_effects(cat, slot):
@@ -95,6 +99,15 @@ def main():
         overrides = PITCH_OVERRIDES if slot == "PRE" else {}
         for e in slot_effects(cat, slot):
             ids = []
+            if slot == "EQ":
+                ids = list(EQ_BANDS)
+                if len(e["params"]) > len(EQ_BANDS):
+                    ids.append("GP5_P_EQ_VOL")
+                ids = ids[:width]
+                while len(ids) < width:
+                    ids.append(-1)
+                rows.append((e["title"], ids))
+                continue
             special = overrides.get(e["title"], {})
             for p in e["params"][:width]:
                 ctl = p["name"].strip().lower()
@@ -115,7 +128,8 @@ def main():
     for slot, ident, limit in (("DST", "dst_names", None), ("AMP", "amp_names", None),
                                ("CAB", "cab_names", "cab"), ("MOD", "mod_names", None),
                                ("DLY", "dly_names", None), ("RVB", "rvb_names", None),
-                               ("PRE", "pre_names", None), ("NR", "nr_names", None)):
+                               ("PRE", "pre_names", None), ("NR", "nr_names", None),
+                               ("EQ", "eq_names", None)):
         titles = [e["title"] for e in slot_effects(cat, slot)]
         if limit == "cab":
             titles = titles[:20]                       # the catalogue's 20 modelled cabinets
@@ -123,10 +137,11 @@ def main():
         out.append("    " + ", ".join(f'"{x}"' for x in titles) + ",")
         out.append("};")
     out.append(f"#define PRE_MODELS {counts['PRE']}")
+    out.append(f"#define EQ_MODELS {counts['EQ']}")
     out.append(f"#define NR_MODELS {counts['NR']}")
     out.append("")
     # the effect ids the app sends with "change effect in block" (0x47), one per model in the same order
-    for slot, ident in (("DST", "dst_fxid"), ("AMP", "amp_fxid"), ("CAB", "cab_fxid"), ("MOD", "mod_fxid"), ("DLY", "dly_fxid"), ("RVB", "rvb_fxid"), ("PRE", "pre_fxid"), ("NR", "nr_fxid")):
+    for slot, ident in (("DST", "dst_fxid"), ("AMP", "amp_fxid"), ("CAB", "cab_fxid"), ("MOD", "mod_fxid"), ("DLY", "dly_fxid"), ("RVB", "rvb_fxid"), ("PRE", "pre_fxid"), ("NR", "nr_fxid"), ("EQ", "eq_fxid")):
         ids = [e["fxid"] for e in slot_effects(cat, slot)]
         out.append(f"static const uint32_t {ident}[{len(ids)}] = {{")
         out.append("    " + ", ".join(f"0x{i:08X}u" for i in ids))

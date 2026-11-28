@@ -28,7 +28,7 @@
 unsigned gp5_param_format(unsigned id, int32_t value, char *out);
 
 #define GP5_UI_PRESETS 0xFFu          /* a row id: the presets (manifest "presets": N) */
-#define GP5_UI_ROWS_MAX 32u
+#define GP5_UI_ROWS_MAX 48u
 #define GP5_UI_VISIBLE_MAX 8u
 
 typedef struct {
