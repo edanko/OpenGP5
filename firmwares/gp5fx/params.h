@@ -35,8 +35,16 @@
     P(MOD_FBACK,  "F.Back",      "Mod",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(MOD_VOL,    "Mod VOL",     "Mod",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(MOD_BIAS,   "Bias",        "Mod",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
-    P(DLY_TIME,   "Time",        "Delay",  20, 1000, 400, GP5_U_MS,     GP5_P_DSP | GP5_P_PRESET)               \
-    P(DLY_FB,     "Feedback",    "Delay",   0,  95,  30, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)               \
-    P(DLY_MIX,    "Delay Mix",   "Delay",   0, 100,   0, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)               \
+    P(DLY_MODEL,  "Delay Model", "Delay",   0,   9,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
+    C(DLY_ON,     "Delay",       "Delay",   2, "Off|On", 1,             GP5_P_DSP)                               \
+    P(DLY_MIX,    "Delay Mix",   "Delay",   0, 100,  20, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(DLY_TIME,   "Time",        "Delay",  20,  700, 300, GP5_U_MS,     GP5_P_DSP | GP5_P_PRESET)                \
+    P(DLY_FB,     "Feedback",    "Delay",   0, 100,  30, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(DLY_TONE,   "Delay Tone",  "Delay",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(DLY_RMIX,   "R-Mix",       "Delay",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(DLY_FREQ,   "Ring Freq",   "Delay",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(DLY_SDEPTH, "S-Depth",     "Delay",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(DLY_SRATE,  "S-Rate",      "Delay",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(DLY_TRAIL,  "Trail",       "Delay",   0,   1,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
     P(RV_SIZE,    "Size",        "Reverb",  0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)               \
     P(RV_MIX,     "Reverb Mix",  "Reverb",  0, 100,   0, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)

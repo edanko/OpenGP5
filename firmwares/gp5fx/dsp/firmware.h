@@ -13,6 +13,7 @@
 #include "amp.h"
 #include "cab.h"
 #include "mod.h"
+#include "dly.h"
 
 #define SR            ((float)GP5_SAMPLE_RATE)
 #define AMP_CLIP      0.9999f                  /* the chain works in -1 .. 1 and clips at the end */
@@ -104,25 +105,27 @@ static void mod_setup(void)
 
 /* ------------------------------------------------------------------------------------ delay */
 
-#define DL_BUF 44100                            /* one second at 44.1 kHz (1.088 s at 48 kHz) */
+#define DL_BUF DLY_LINE
 
 static int16_t dl_buf[DL_BUF] GP5_LARGE;
 static unsigned dl_pos;
-static float dl_len_now, dl_len_target, dl_fb_now, dl_fb_target;
+static struct dly_state dly;
+static unsigned dly_on = 1;
+static int dly_model = 0;
+static unsigned dly_retune;
 
-static float delay_process(float x)
+/* the echo model's own settings are all taken from the knobs when one changes */
+static void dly_setup(void)
 {
-    float r = (float)dl_pos - dl_len_now;
-    float wet;
-    while (r < 0.0f) r += (float)DL_BUF;
-    {
-        unsigned i = (unsigned)r, j = i + 1u < DL_BUF ? i + 1u : 0u;
-        float frac = r - (float)i;
-        wet = ((float)dl_buf[i] + frac * ((float)dl_buf[j] - (float)dl_buf[i])) * (1.0f / 32768.0f);
-    }
-    dl_buf[dl_pos] = (int16_t)(clampi(x + wet * dl_fb_now, -1.0f, 1.0f) * 32767.0f);
-    if (++dl_pos >= DL_BUF) dl_pos = 0;
-    return wet;
+    int m = (int)gp5_param(GP5_P_DLY_MODEL);
+    if (m < 0) m = 0;
+    if (m >= DLY_MODELS) m = DLY_MODELS - 1;
+    dly_model = m;
+    dly_configure(&dly, dly_model, (float)gp5_param(GP5_P_DLY_MIX), (float)gp5_param(GP5_P_DLY_TIME),
+                  (float)gp5_param(GP5_P_DLY_FB), (float)gp5_param(GP5_P_DLY_TONE),
+                  (float)gp5_param(GP5_P_DLY_RMIX), (float)gp5_param(GP5_P_DLY_FREQ),
+                  (float)gp5_param(GP5_P_DLY_SDEPTH), (float)gp5_param(GP5_P_DLY_SRATE),
+                  (float)gp5_param(GP5_P_DLY_TRAIL));
 }
 
 /* ------------------------------------------------------------------------------------ reverb (Freeverb) */
@@ -170,25 +173,11 @@ static float reverb_process(float x)
 
 /* ------------------------------------------------------------------------------------ settings */
 
-static float dl_mix_now, dl_mix_target, dl_mix_step;
 static float rv_mix_now, rv_mix_target, rv_mix_step;
-static float dl_len_step, dl_fb_step;
 
 static void set_rates(void)
 {
     float sms = SLEW_MS * 0.001f * SR;                         /* samples in the glide */
-
-
-
-    dl_len_target = (float)gp5_param(GP5_P_DLY_TIME) * 0.001f * SR;
-    dl_fb_target = (float)gp5_param(GP5_P_DLY_FB) * 0.0095f;
-    dl_mix_target = (float)gp5_param(GP5_P_DLY_MIX) * 0.01f;
-    dl_len_step = fabsf(dl_len_target - dl_len_now) / sms;
-    if (dl_len_step < 0.0005f) dl_len_step = 0.0005f;
-    dl_fb_step = fabsf(dl_fb_target - dl_fb_now) / sms;
-    if (dl_fb_step < 0.00001f) dl_fb_step = 0.00001f;
-    dl_mix_step = fabsf(dl_mix_target - dl_mix_now) / sms;
-    if (dl_mix_step < 0.00001f) dl_mix_step = 0.00001f;
 
     {
         float s = 0.70f + (float)gp5_param(GP5_P_RV_SIZE) * 0.0025f;             /* 0.70 .. 0.95 */
@@ -207,6 +196,7 @@ static void chain_reset(void)                                   /* clear every f
     unsigned i;
     mod = (struct mod_state){ 0 };
     for (i = 0; i < DL_BUF; i++) dl_buf[i] = 0;
+    dly = (struct dly_state){ 0 };
     for (i = 0; i < RV_C1; i++) rv_c1[i] = 0;
     for (i = 0; i < RV_C2; i++) rv_c2[i] = 0;
     for (i = 0; i < RV_C3; i++) rv_c3[i] = 0;
@@ -229,11 +219,11 @@ static void fw_init(void)
     amp_setup();
     cab_setup();
     mod_setup();
+    dly_setup();
     set_rates();
-    dst_retune = amp_retune = cab_retune = mod_retune = 0;
+    dst_retune = amp_retune = cab_retune = mod_retune = dly_retune = 0;
 
-    dl_len_now = dl_len_target; dl_fb_now = dl_fb_target;
-    dl_mix_now = dl_mix_target; rv_mix_now = rv_mix_target;
+    rv_mix_now = rv_mix_target;
 }
 
 static void fw_param(uint32_t id, int32_t value)
@@ -247,6 +237,11 @@ static void fw_param(uint32_t id, int32_t value)
     else if (id == GP5_P_DST_MODEL || id == GP5_P_DST_TONE) dst_retune = 1;
     if (id == GP5_P_CAB_ON) cab_on = (unsigned)gp5_param(GP5_P_CAB_ON);
     else if (id == GP5_P_CAB_MODEL || id == GP5_P_CAB_VOL) cab_retune = 1;
+    if (id == GP5_P_DLY_ON) dly_on = (unsigned)gp5_param(GP5_P_DLY_ON);
+    else if (id == GP5_P_DLY_MODEL || id == GP5_P_DLY_MIX || id == GP5_P_DLY_TIME ||
+             id == GP5_P_DLY_FB || id == GP5_P_DLY_TONE || id == GP5_P_DLY_RMIX ||
+             id == GP5_P_DLY_FREQ || id == GP5_P_DLY_SDEPTH || id == GP5_P_DLY_SRATE ||
+             id == GP5_P_DLY_TRAIL) dly_retune = 1;
     if (id == GP5_P_MOD_ON) mod_on = (unsigned)gp5_param(GP5_P_MOD_ON);
     else if (id == GP5_P_MOD_MODEL || id == GP5_P_MOD_DEPTH || id == GP5_P_MOD_RATE ||
              id == GP5_P_MOD_TONE || id == GP5_P_MOD_PDELAY || id == GP5_P_MOD_FBACK ||
@@ -269,11 +264,7 @@ static float chain_sample(float x)
 
     if (mod_on) x = mod_sample(&mod, mod_model, x);
 
-    dl_len_now = slew(dl_len_now, dl_len_target, dl_len_step);
-    dl_fb_now = slew(dl_fb_now, dl_fb_target, dl_fb_step);
-    dl_mix_now = slew(dl_mix_now, dl_mix_target, dl_mix_step);
-    wet = delay_process(x);
-    x += wet * dl_mix_now;
+    if (dly_on) x = dly_sample(&dly, dly_model, x, dl_buf, &dl_pos);
 
     rv_mix_now = slew(rv_mix_now, rv_mix_target, rv_mix_step);
     wet = reverb_process(x);
@@ -296,6 +287,7 @@ static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
     if (amp_retune) { amp_setup(); amp_retune = 0; }
     if (cab_retune) { cab_setup(); cab_retune = 0; }
     if (mod_retune) { mod_setup(); mod_retune = 0; }
+    if (dly_retune) { dly_setup(); dly_retune = 0; }
     for (i = 0; i < GP5_BLOCK; i++) {
         float x = (float)in[i] / GP5_FULL_SCALE;
         float y = chain_sample(x);

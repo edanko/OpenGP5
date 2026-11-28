@@ -69,9 +69,24 @@ static const int8_t mod_app_map[11][8] = {
     /* Bias Trem        */ {            GP5_P_MOD_DEPTH,             GP5_P_MOD_RATE,              GP5_P_MOD_VOL,             GP5_P_MOD_BIAS,                         -1,                         -1,                         -1,                         -1 },
 };
 
+/* block 7: DLY, 10 models */
+static const int8_t dly_app_map[10][8] = {
+    /* Pure Eko         */ {              GP5_P_DLY_MIX,             GP5_P_DLY_TIME,               GP5_P_DLY_FB,            GP5_P_DLY_TRAIL,                         -1,                         -1,                         -1,                         -1 },
+    /* Analog Eko       */ {              GP5_P_DLY_MIX,             GP5_P_DLY_TIME,               GP5_P_DLY_FB,            GP5_P_DLY_TRAIL,                         -1,                         -1,                         -1,                         -1 },
+    /* Slapback         */ {              GP5_P_DLY_MIX,             GP5_P_DLY_TIME,               GP5_P_DLY_FB,            GP5_P_DLY_TRAIL,                         -1,                         -1,                         -1,                         -1 },
+    /* Sweetie          */ {              GP5_P_DLY_MIX,             GP5_P_DLY_TIME,               GP5_P_DLY_FB,            GP5_P_DLY_TRAIL,                         -1,                         -1,                         -1,                         -1 },
+    /* Mag Eko          */ {              GP5_P_DLY_MIX,             GP5_P_DLY_TIME,               GP5_P_DLY_FB,            GP5_P_DLY_TRAIL,                         -1,                         -1,                         -1,                         -1 },
+    /* Tube Eko         */ {              GP5_P_DLY_MIX,             GP5_P_DLY_TIME,               GP5_P_DLY_FB,            GP5_P_DLY_TRAIL,                         -1,                         -1,                         -1,                         -1 },
+    /* Backmask         */ {              GP5_P_DLY_MIX,             GP5_P_DLY_TIME,               GP5_P_DLY_FB,            GP5_P_DLY_TRAIL,                         -1,                         -1,                         -1,                         -1 },
+    /* Ring Eko         */ {              GP5_P_DLY_MIX,             GP5_P_DLY_TIME,               GP5_P_DLY_FB,             GP5_P_DLY_RMIX,             GP5_P_DLY_FREQ,             GP5_P_DLY_TONE,            GP5_P_DLY_TRAIL,                         -1 },
+    /* Sweep Eko        */ {              GP5_P_DLY_MIX,             GP5_P_DLY_TIME,               GP5_P_DLY_FB,           GP5_P_DLY_SDEPTH,            GP5_P_DLY_SRATE,            GP5_P_DLY_TRAIL,                         -1,                         -1 },
+    /* Ping Pong        */ {              GP5_P_DLY_MIX,             GP5_P_DLY_TIME,               GP5_P_DLY_FB,            GP5_P_DLY_TRAIL,                         -1,                         -1,                         -1,                         -1 },
+};
+
 #define DST_MODELS 10
 #define AMP_MODELS 32
 #define MOD_MODELS 11
+#define DLY_MODELS 10
 
 static const uint32_t dst_fxid[10] = {
     0x03000000u, 0x03000002u, 0x03000006u, 0x0300002Au, 0x03000029u, 0x03000030u, 0x0300002Bu, 0x03000022u, 0x03000024u, 0x03000040u
@@ -90,6 +105,10 @@ static const uint32_t cab_fxid[40] = {
 
 static const uint32_t mod_fxid[11] = {
     0x04000000u, 0x04000008u, 0x04000011u, 0x04000013u, 0x04000019u, 0x0400001Fu, 0x04000015u, 0x04000017u, 0x04000021u, 0x04000026u, 0x04000028u
+};
+
+static const uint32_t dly_fxid[10] = {
+    0x0B000000u, 0x0B000001u, 0x0B000005u, 0x0B00000Du, 0x0B000002u, 0x0B00000Bu, 0x0B000013u, 0x0B000009u, 0x0B000006u, 0x0B000004u
 };
 
 

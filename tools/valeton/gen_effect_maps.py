@@ -37,7 +37,13 @@ MOD_MAP = {
     "vol": "GP5_P_MOD_VOL", "volume": "GP5_P_MOD_VOL", "p.delay": "GP5_P_MOD_PDELAY",
     "f.back": "GP5_P_MOD_FBACK", "bias": "GP5_P_MOD_BIAS",
 }
-SLOTS = {"DST": (2, 6, NAME_MAP), "AMP": (3, 8, AMP_MAP), "MOD": (6, 8, MOD_MAP)}
+DLY_MAP = {
+    "mix": "GP5_P_DLY_MIX", "time": "GP5_P_DLY_TIME", "f.back": "GP5_P_DLY_FB",
+    "feedback": "GP5_P_DLY_FB", "trail": "GP5_P_DLY_TRAIL", "tone": "GP5_P_DLY_TONE",
+    "r-mix": "GP5_P_DLY_RMIX", "freq": "GP5_P_DLY_FREQ", "s-depth": "GP5_P_DLY_SDEPTH",
+    "s-rate": "GP5_P_DLY_SRATE",
+}
+SLOTS = {"DST": (2, 6, NAME_MAP), "AMP": (3, 8, AMP_MAP), "MOD": (6, 8, MOD_MAP), "DLY": (7, 8, DLY_MAP)}
 
 
 def slot_effects(cat, slot):
@@ -76,9 +82,10 @@ def main():
     out.append(f"#define DST_MODELS {counts['DST']}")
     out.append(f"#define AMP_MODELS {counts['AMP']}")
     out.append(f"#define MOD_MODELS {counts['MOD']}")
+    out.append(f"#define DLY_MODELS {counts['DLY']}")
     out.append("")
     # the effect ids the app sends with "change effect in block" (0x47), one per model in the same order
-    for slot, ident in (("DST", "dst_fxid"), ("AMP", "amp_fxid"), ("CAB", "cab_fxid"), ("MOD", "mod_fxid")):
+    for slot, ident in (("DST", "dst_fxid"), ("AMP", "amp_fxid"), ("CAB", "cab_fxid"), ("MOD", "mod_fxid"), ("DLY", "dly_fxid")):
         ids = [e["fxid"] for e in slot_effects(cat, slot)]
         out.append(f"static const uint32_t {ident}[{len(ids)}] = {{")
         out.append("    " + ", ".join(f"0x{i:08X}u" for i in ids))
