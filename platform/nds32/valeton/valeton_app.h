@@ -18,10 +18,17 @@
 typedef void (*valeton_send_fn)(void *ctx, uint8_t kind, uint8_t seq,
                                 const uint8_t *payload, unsigned n);
 
+/* A parameter write the app sent: the patch's block and parameter index, and the value as the app
+ * sent it (a float32 on the wire). The pedal maps it onto its own effect parameters; a host test
+ * records it. Optional. */
+typedef void (*valeton_param_fn)(void *ctx, unsigned block, unsigned param, float value);
+
 struct valeton_app {
     struct valeton_state state;
     valeton_send_fn send;
     void *ctx;
+    valeton_param_fn param;
+    void *param_ctx;
 };
 
 /* Commands as the app sends them (kind 0x01, flag 0x11 = write, 0x12 = read). */
@@ -44,6 +51,9 @@ struct valeton_app {
 #define VALETON_FLAG_ACK  0x14u
 
 void valeton_app_init(struct valeton_app *a, valeton_send_fn send, void *ctx);
+
+/* Where parameter writes go (optional; without it they only update the patch record). */
+void valeton_app_set_param_hook(struct valeton_app *a, valeton_param_fn fn, void *ctx);
 
 /* Handle one request. Returns 1 when the frame belongs to the app and was answered (always
  * echoed), 0 when it is not an app frame and the caller should keep its own handling. */

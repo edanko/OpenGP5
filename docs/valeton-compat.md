@@ -312,3 +312,36 @@ effect chain is not yet applied to the DSP.
    not yet pinned down (0x43's 2-byte reply is the closest match in the stock capture).
 3. The effect chain and parameter writes do not reach the DSP yet: the app layer stores the patch
    record and parameters in RAM, but nothing applies them to the audio engine.
+
+---
+
+## Session 6: the effects the app controls
+
+The pedal now runs real effects, and the app's parameter writes drive them.
+
+**A new firmware, `firmwares/gp5fx`** (see its README): overdrive -> three-band amp tone stack ->
+cabinet -> chorus -> delay -> reverb, written as ordinary float C in `dsp/firmware.h`. It uses
+106 KB of the DSP's 122 KB buffer block and 4.5 KB of its variables — well inside the 278,000
+cycles per 64-sample block.
+
+**The app's parameter writes now reach the sound.** `valeton_app` gained a parameter hook
+(`valeton_app_set_param_hook`), `proto.c` connects it to `fw_app_param()`, and the firmware maps
+the app's (block, parameter, float) onto its own parameters. The stock preset's block layout is
+the mapping: block 1 is the amp (drive/bass/mid/treble), block 6 the chorus, block 7 the delay,
+block 8 the reverb, block 0 the level. Verified on hardware:
+
+    11 48 <block 7><param 7><55.0f>   ->  DSP "Delay Mix" = 55
+    11 48 <block 1><param 3><90.0f>   ->  DSP "Treble"    = 90
+
+**Verification without audio hardware.** `tools/run_effect.py` renders the chain on the computer:
+bypassed it is sample-for-sample transparent (correlation 1.0), full drive gives 23.8 % THD
+(6.3 % at drive 40), the tone stack measures +7.8 dB at 100 Hz, +12 dB at 800 Hz and +8.9 dB at
+4 kHz for the respective bands, delay echoes decay 0.10 -> 0.066 -> 0.025 -> 0.010 and the reverb
+tail 0.13 -> 0.035 -> 0.0045. On the pedal, link command `0x7F11` runs a settling test tone
+through the real chain on the DSP and replies with levels and harmonics: bypassed THD 0.0 %,
+overdrive 6.3 % with the fundamental lifted to 0.66, delay repeats present. USB audio recording
+works too (the DSP's output, sampled before the computer's playback is mixed in); a guitar (or a
+cable to an input) is what it still needs for a listening test.
+
+The BLE connection work is parked, as agreed: the app talks to the pedal over USB for now, and
+the remaining BLE items are the ones noted in session 5.

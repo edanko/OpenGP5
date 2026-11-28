@@ -599,6 +599,7 @@ void gp5_level_own(int own) { api_level_owned = own != 0; }
 void gp5_level_set(unsigned level) { api_level = level > 255u ? 255u : level; }
 void gp5_led(uint32_t colour) { api_led = colour; }
 __attribute__((weak)) void fw_init(void) {}
+__attribute__((weak)) int fw_app_param(unsigned block, unsigned param, float value) { (void)block; (void)param; (void)value; return 0; }
 __attribute__((weak)) int fw_draw(int force) { (void)force; return 0; }
 __attribute__((weak)) void fw_tick(void) {}
 __attribute__((weak)) void fw_foot_down(void) {}

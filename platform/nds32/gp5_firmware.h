@@ -53,6 +53,10 @@ int fw_take(uint32_t *id, uint32_t *value);
 unsigned fw_setting_count(void);
 int fw_param_get(uint32_t id, uint32_t *value);
 int fw_param_set(uint32_t id, uint32_t value);
+/* The Valeton app's parameter writes (the app-compatibility layer): the patch record's block index and
+ * parameter index, and the value the app sent. A firmware maps them onto its own parameters
+ * (gp5_param_set) and returns 1 when the write meant something; 0 (the default) ignores it. */
+int fw_app_param(unsigned block, unsigned param, float value);
 
 /* ---- provided by the platform (1.0) ---- */
 unsigned gp5_knob(void);                  /* the volume knob, 0..255 (filtered) */

@@ -161,6 +161,8 @@ static void handle_change_param(struct valeton_app *a, const struct valeton_fram
         v.u = (uint32_t)f->args[8] | ((uint32_t)f->args[9] << 8)
             | ((uint32_t)f->args[10] << 16) | ((uint32_t)f->args[11] << 24);
         valeton_patch_set_param(a->state.patch, block, param, v.f);
+        if (a->param)
+            a->param(a->param_ctx, block, param, v.f);
     }
     send_status(a, VALETON_CMD_STATUS, 0x00u);
     send_ack(a);
@@ -177,6 +179,14 @@ static void handle_change_patch(struct valeton_app *a, const struct valeton_fram
     send_ack(a);
 }
 
+void valeton_app_set_param_hook(struct valeton_app *a, valeton_param_fn fn, void *ctx)
+{
+    if (a == 0)
+        return;
+    a->param = fn;
+    a->param_ctx = ctx;
+}
+
 void valeton_app_init(struct valeton_app *a, valeton_send_fn send, void *ctx)
 {
     if (a == 0)
@@ -184,6 +194,8 @@ void valeton_app_init(struct valeton_app *a, valeton_send_fn send, void *ctx)
     valeton_state_init(&a->state);
     a->send = send;
     a->ctx = ctx;
+    a->param = 0;
+    a->param_ctx = 0;
 }
 
 int valeton_app_handle(struct valeton_app *a, const struct valeton_frame *f)

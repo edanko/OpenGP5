@@ -69,9 +69,16 @@ static void valeton_send(void *ctx, uint8_t kind, uint8_t seq, const uint8_t *pa
     proto_reply(kind, seq, payload, n);
 }
 
+static void valeton_param(void *ctx, unsigned block, unsigned param, float value)
+{
+    (void)ctx;
+    (void)fw_app_param(block, param, value);
+}
+
 void proto_init(void)
 {
     valeton_app_init(&valeton, valeton_send, 0);
+    valeton_app_set_param_hook(&valeton, valeton_param, 0);
 }
 
 

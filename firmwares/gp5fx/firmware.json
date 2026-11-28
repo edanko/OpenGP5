@@ -1,0 +1,12 @@
+{
+  "id": "gp5fx",
+  "name": "GP-5 FX",
+  "version": "0.1.0",
+  "author": "OpenGP5",
+  "url": "https://github.com/OpenGP5/OpenGP5",
+  "licence": "MIT",
+  "description": "A guitar chain: overdrive, amp tone stack, cabinet, chorus, delay and reverb, controlled from the Valeton app.",
+  "platform": "1.0",
+  "presets": 4,
+  "bluetooth": true
+}
