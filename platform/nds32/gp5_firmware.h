@@ -129,6 +129,10 @@ unsigned gp5_store_load(uint32_t id, void *dst, unsigned max);
 const uint8_t *gp5_file(uint32_t firm, const char *name, uint32_t *len);
 int gp5_file_check(uint32_t firm, const char *name);              /* 1 = present and intact */
 unsigned gp5_file_each(uint32_t firm, void (*fn)(const char *name, const uint8_t *data, uint32_t len, void *ctx), void *ctx);
+/* Write one, for a computer without the Launchpad: only blank sectors are used, so an existing file is never
+ * destroyed; the data must be in RAM, 4-byte aligned, at most FILE_WRITE_MAX bytes. 0 = written and verified. */
+#define FILE_WRITE_MAX 8192u
+int gp5_file_write(uint32_t firm, const char *name, const void *data, uint32_t len);
 int gp5_store_save(uint32_t id, const void *src, unsigned len);    /* 0 = saved and read back */
 /* Maths: this processor has no C library either. gp5_math.h (platform/dsp, on the include path) declares the
  * platform's sinf, cosf, tanf, expf, exp2f, logf, log2f, ...; one file of the firmware includes "gp5_math.c" to

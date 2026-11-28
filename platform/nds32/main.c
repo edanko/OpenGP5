@@ -354,6 +354,13 @@ static void host_dsp_cmd(void)
     static uint8_t pl[PROTO_REPLY_MAX];
     unsigned n = 0, i;
 
+/* The file upload's staging area (7E 07 / 7E 08 / 7E 0D): the computer sends a firmware file in pieces, this
+ * collects them, and the last command writes the whole thing to flash. */
+#define GP5_FX_FILES 0x58355047u                     /* "GP5X": the tag this firmware's files carry */
+static uint32_t file_buf[FILE_WRITE_MAX / 4u];       /* 4-byte aligned: the flash writer wants words */
+static char file_name[32];
+static uint32_t file_len, file_have;
+
     pl[n++] = 0x7E; pl[n++] = proto_req[1];
     if (proto_req[1] == 0x01 && proto_req_len == 2) {
         /* frames u16, unsolicited frames u16, last unsolicited command u16, then one byte each (255 = or
@@ -420,6 +427,34 @@ static void host_dsp_cmd(void)
         pl[2] = 1; n = 3;
         for (i = 0; i < 20; i++) pl[n++] = (uint8_t)(v[i / 4] >> (8 * (i % 4)));
 #endif
+    } else if (proto_req[1] == 0x07 && proto_req_len == 22) {
+        /* file upload, first frame: 7E 07 <length u32> <name, 16 bytes> -> 7E 07 <ok>
+         * Then 7E 08 <offset u16> <bytes> for each piece and 7E 0D to write it. */
+        uint32_t len = proto_req[2] | (proto_req[3] << 8) | ((uint32_t)proto_req[4] << 16) | ((uint32_t)proto_req[5] << 24);
+        unsigned k;
+        pl[2] = 0; n = 3;
+        if (len && len <= FILE_WRITE_MAX) {
+            file_len = len; file_have = 0;
+            for (k = 0; k < sizeof file_name; k++) file_name[k] = 0;
+            for (k = 0; k < 16u; k++) {
+                if (k >= sizeof file_name - 1u) break;
+                file_name[k] = (char)proto_req[6 + k];
+            }
+            pl[2] = 1;
+        }
+    } else if (proto_req[1] == 0x08 && proto_req_len >= 5) {
+        /* file upload, data: 7E 08 <offset u16> <bytes> -> 7E 08 <ok> */
+        unsigned off = proto_req[2] | (proto_req[3] << 8), cnt = proto_req_len - 4, k;
+        pl[2] = 0; n = 3;
+        if (off + cnt <= file_len && off + cnt <= FILE_WRITE_MAX) {
+            for (k = 0; k < cnt; k++) ((uint8_t *)file_buf)[off + k] = proto_req[4 + k];
+            if (off + cnt > file_have) file_have = off + cnt;
+            pl[2] = 1;
+        }
+    } else if (proto_req[1] == 0x0D && proto_req_len == 2) {
+        /* file upload, last frame: 7E 0D -> 7E 0D <ok> (written only when every byte arrived) */
+        pl[2] = (uint8_t)(file_have == file_len && gp5_file_write(GP5_FX_FILES, file_name, file_buf, file_len) == 0);
+        n = 3;
     } else if (proto_req[1] == 0x06 && proto_req_len == 2) {
         /* flash id and status: 7E 06 -> 7E 06 1 <JEDEC id u32> <status u32> */
         uint32_t id = gp5_flash_id(), st = gp5_flash_status();

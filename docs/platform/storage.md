@@ -22,6 +22,21 @@ Launchpad also clears storage when switching firmware. From a running OpenGP5 bu
 From Valeton's firmware, it clears the area after the new build starts.
 Back up before you start, since a flash failure does not undo a storage erase.
 
+### Writing a file from the firmware side
+
+Files are normally written by OpenGP5 Launchpad. For a firmware that has data to give itself - a cabinet
+impulse response, a capture - the link has three commands that do the same job (`tools/file_upload.py`):
+
+```
+7E 07 <length u32> <name, 16 bytes>        announce: length and name, at most FILE_WRITE_MAX (8 KB)
+7E 08 <offset u16> <bytes, up to 96>       the data, in pieces
+7E 0D                                      write it and answer 1 when every byte arrived
+```
+
+Only blank sectors are erased, so a write never destroys a file that is already there; when the area is full
+the write fails rather than overwriting. The writer checks its own work by reading the file back through
+`gp5_file()`. Verified on the pedal: 300 bytes written and read back identical.
+
 ### Returning to Valeton
 
 Launchpad clears the shared area and writes Valeton's preset-order table at `0x170000`.

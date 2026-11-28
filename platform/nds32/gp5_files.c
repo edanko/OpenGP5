@@ -122,6 +122,64 @@ int gp5_file_check(uint32_t firm, const char *name)
     return a && crc32_at(a + HDR, FILE_WORD(a + 12)) == FILE_WORD(a + 16);
 }
 
+/* Write a firmware file - the counterpart of gp5_file(), for the computer that has no Launchpad. Only blank
+ * sectors are ever erased, so an update never destroys a file that is already there; a full area reports
+ * failure rather than overwriting. The data must be in RAM, 4-byte aligned and at most FILE_WRITE_MAX bytes. */
+int gp5_file_write(uint32_t firm, const char *name, const void *data, uint32_t len)
+{
+    uint32_t hdr[16], seq = 1, addr = 0, crc, i;
+    unsigned r, s, k, need;
+    const uint32_t *src = (const uint32_t *)data;
+
+    if (!len || len > FILE_WRITE_MAX || ((uintptr_t)data & 3u)) return -1;
+    if (!name || !name[0]) return -1;
+    for (i = 0; i < 32u && name[i]; i++) {}                    /* a name is at most 31 characters */
+    if (i >= 32u) return -1;
+    need = (unsigned)((HDR + len + GP5_FLASH_SECTOR - 1u) / GP5_FLASH_SECTOR);
+    for (r = 0; r < 2 && !addr; r++)
+        for (s = 0; s + need <= RUN[r].sectors; s++) {
+            for (k = 0; k < need; k++) if (!blank(RUN[r].base + (s + k) * GP5_FLASH_SECTOR)) break;
+            if (k == need) { addr = RUN[r].base + s * GP5_FLASH_SECTOR; break; }
+        }
+    if (!addr) return -1;                                       /* no room: never overwrite */
+    for (r = 0; r < 2; r++)                                     /* one past the highest sequence number */
+        for (s = 0; s < RUN[r].sectors; s++)
+            if ((i = header_at(r, s)) && FILE_WORD(i + 4) >= seq) seq = FILE_WORD(i + 4) + 1u;
+    for (i = 0; i < need; i++) if (gp5_flash_erase(addr + i * GP5_FLASH_SECTOR)) return -1;
+
+    for (i = 0; i < 16u; i++) hdr[i] = 0xFFFFFFFFu;
+    hdr[0] = MAGIC;
+    hdr[1] = seq;
+    hdr[2] = firm;
+    hdr[3] = len;
+    crc = 0xFFFFFFFFu;
+    for (i = 0; i < len; i++) {
+        uint32_t c = crc ^ ((const uint8_t *)data)[i];
+        for (k = 0; k < 8u; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+        crc = c;
+    }
+    hdr[4] = crc ^ 0xFFFFFFFFu;
+    hdr[5] = need;
+    {   /* the name, and the header's own checksum over everything before it */
+        uint8_t *nb = (uint8_t *)&hdr[6];
+        for (i = 0; i < 32u; i++) nb[i] = 0;
+        for (i = 0; i < 32u && name[i]; i++) nb[i] = (uint8_t)name[i];
+    }
+    crc = 0xFFFFFFFFu;
+    for (i = 0; i < 56u; i++) {
+        uint32_t c = crc ^ ((const uint8_t *)hdr)[i];
+        for (k = 0; k < 8u; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+        crc = c;
+    }
+    hdr[14] = crc ^ 0xFFFFFFFFu;
+    if (gp5_flash_program(addr, hdr, HDR)) return -1;
+    for (i = 0; i < len; i += GP5_FLASH_PAGE) {
+        unsigned n = len - i < GP5_FLASH_PAGE ? len - i : GP5_FLASH_PAGE;
+        if (gp5_flash_program(addr + HDR + i, (const uint32_t *)((const uint8_t *)src + i), (n + 3u) & ~3u)) return -1;
+    }
+    return 0;
+}
+
 unsigned gp5_file_each(uint32_t firm, void (*fn)(const char *name, const uint8_t *data, uint32_t len, void *ctx), void *ctx)
 {
     uint32_t a;
