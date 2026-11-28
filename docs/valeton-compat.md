@@ -155,6 +155,12 @@ log showing the BLE-MIDI characteristic delivering the pedal's frames (`OnCharac
 `03b80e5a-...`, characteristic `7772e5db-...`, 26 notifications in one session). So the transport, the
 characteristic subscription and the pedal-to-app direction all work.
 
+Looking at the bytes the app receives is where the next lead is. The notifications it logged start
+`[128, 128, 0, 3, 0, 2, 0, 1, 0, 0, 6, 4, ...]` and end with `247`: the first two bytes are the BLE-MIDI
+timestamps, the last is the SysEx end, but the payload between them is the nibble stream of a frame **without
+the `0xF0` that starts a SysEx**. The app parses MIDI, so a frame whose opener is missing is not a frame it can
+act on - which fits an empty pedal screen while notifications keep arriving.
+
 What the app's screen still shows is empty effect slots: the app is not getting the patch data it wants, so the
 application-level exchange over BLE is the next thing to look at. Two smaller notes: the pedal's first
 connection events report `0 rx` before data starts flowing, and the app's device list only takes a synthetic tap
