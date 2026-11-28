@@ -165,7 +165,14 @@ The `0xF0` was never missing from the *stream*: `proto_reply` builds the whole e
 USB-MIDI conversion copies every byte, `F0` included. What was wrong is the *split*: the notification pump took
 `min(mtu - 8, 239)` bytes per notification, which cuts wherever the boundary falls, so the app regularly got a
 notification that began in the middle of a frame, with no opener, and an app that decodes one notification at a
-time cannot act on that. The pump now ends a notification at the frame's `F7` when the frame starts in it, so a
+time cannot act on that. **The request's link data is read at last (round 54).** With tracing on, one laptop attempt logged
+`connection request seen (1 so far), 12, 14` - interval 12 slots and hop 14, taken from the CONNECT_IND's link
+data - and the connection completed, with the first packet 36 us from the predicted anchor and both the sync and
+receive bits set. The request parser has been right all along; what is marginal is the *reception*, which
+succeeds on the phone consistently and on the laptop only sometimes. That points at the receive window's
+tolerance rather than at the request handling.
+
+The pump now ends a notification at the frame's `F7` when the frame starts in it, so a
 frame that fits in one notification - all of them do at an MTU of 247 - arrives whole.
 
 What the app's screen still shows is empty effect slots: the app is not getting the patch data it wants, so the
