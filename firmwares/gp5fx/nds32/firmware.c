@@ -13,6 +13,7 @@
 #include "gp5_params.h"
 #include "gp5_ui.h"
 #include "fonts/sans_16.h"
+#include "effect_maps.h"
 
 static const uint8_t rows[] = { GP5_P_DST_GAIN, GP5_P_DST_TONE, GP5_P_DST_VOL, GP5_P_DST_ON, GP5_P_DLY_MIX, GP5_P_RV_MIX };
 static const int16_t steps[] = { 5, 5, 5, 0, 5, 5 };
@@ -66,6 +67,11 @@ int fw_param_text(unsigned id, int32_t v, char *t)
         t[n] = 0;
         return 1;
     }
+    if (id == GP5_P_AMP_MODEL) {                              /* the amp model's number, for the screen */
+        int v2 = v < 0 ? 0 : v > 31 ? 31 : v;
+        t[n++] = (char)('0' + v2 / 10); t[n++] = (char)('0' + v2 % 10); t[n] = 0;
+        return 1;
+    }
     if (id != GP5_P_CH_RATE) return 0;                        /* "5.00 Hz" for the chorus rate */
     if (v >= 1000) t[n++] = (char)('0' + v / 1000);
     t[n++] = (char)('0' + v / 100 % 10); t[n++] = '.';
@@ -87,20 +93,6 @@ static int32_t scaled(float value, int32_t lo, int32_t hi)
     int32_t v = (int32_t)(value + (value < 0.0f ? -0.5f : 0.5f));
     return v < lo ? lo : v > hi ? hi : v;
 }
-
-/* app parameter index -> our parameter, per drive model (the catalogue's order) */
-static const int8_t dst_app_map[10][6] = {
-    { GP5_P_DST_GAIN, GP5_P_DST_TONE, GP5_P_DST_VOL, -1, -1, -1 },                       /* Green   Gain Tone VOL */
-    { GP5_P_DST_GAIN, GP5_P_DST_VOL,  -1, -1, -1, -1 },                                  /* Yellow  Gain VOL */
-    { GP5_P_DST_GAIN, GP5_P_DST_TONE, GP5_P_DST_VOL, -1, -1, -1 },                       /* Super   Gain Tone VOL */
-    { GP5_P_DST_GAIN, GP5_P_DST_TONE, GP5_P_DST_VOL, -1, -1, -1 },                       /* Smooth  Gain Tone VOL */
-    { GP5_P_DST_GAIN, GP5_P_DST_VOL,  -1, -1, -1, -1 },                                  /* Plus    Gain VOL */
-    { GP5_P_DST_GAIN, GP5_P_DST_TONE, GP5_P_DST_VOL, -1, -1, -1 },                       /* Crunch  Gain Tone VOL */
-    { GP5_P_DST_GAIN, GP5_P_DST_TONE, GP5_P_DST_VOL, -1, -1, -1 },                       /* Rat     Gain Filter VOL */
-    { GP5_P_DST_GAIN, GP5_P_DST_VOL,  -1, -1, -1, -1 },                                  /* Bender  Fuzz VOL */
-    { GP5_P_DST_GAIN, GP5_P_DST_VOL,  -1, -1, -1, -1 },                                  /* Face    Fuzz VOL */
-    { GP5_P_DST_GAIN, GP5_P_DST_BLEND, GP5_P_DST_VOL, GP5_P_DST_BASS, GP5_P_DST_TREBLE, -1 }, /* Bass: Gain Blend VOL Bass Treble */
-};
 
 int fw_app_param(unsigned block, unsigned param, float value)
 {

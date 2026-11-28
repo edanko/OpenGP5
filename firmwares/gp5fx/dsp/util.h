@@ -10,6 +10,14 @@
 
 static float clampi(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
 
+/* per-sample glide towards a target (mixes, gains and the delay time) */
+static float slew(float now, float target, float step)
+{
+    if (now < target) return now + step < target ? now + step : target;
+    if (now > target) return now - step > target ? now - step : target;
+    return now;
+}
+
 /* one-pole coefficient for a corner frequency: y += k * (x - y) */
 static float one_pole_k(float hz)
 {

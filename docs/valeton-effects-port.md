@@ -72,6 +72,26 @@ The honest recommendation is B for the *character* (it is the only route that ca
 by numbers) and A for the *structure* (biquad counts, shaper tables), with B's measurements deciding
 whether an A-based implementation is right.
 
+## The measurement rig (session 7)
+
+The pedal is wired to an E-MU 0204: interface line out -> pedal input, pedal out -> interface input.
+The pedal's own USB audio capture is the measurement point (it carries the DSP's output before the
+volume knob), so `tools/measure_pedal.py` plays a stimulus through the interface and records the pedal:
+
+    tools/measure_pedal.py response            # stepped tones 50 Hz .. 6.4 kHz -> dBFS per band
+    tools/measure_pedal.py thd --freq 220      # one tone and the harmonic content the chain adds
+
+Measured with the chain bypassed, the rig is flat from 100 Hz to 6.4 kHz within 0.5 dB, and a 0.5
+input gives about -42 dBFS at the capture with 0.0 % THD: the path is linear and has headroom, which is
+what makes it usable as a reference for the stock pedal's own measurements.
+
+**Open:** with the AMP slot enabled the pedal's measured response does not match the same settings
+rendered on the computer (offline flat at -35.0 dB for 100/400/1600 Hz; on the pedal 100 Hz was 32 dB
+above 400 Hz and both were far below the expected level). The DSP code is right on the host, so the
+difference is in the pedal's run: the next step is to bisect it (parameter-change transients in the
+biquads, the amp's gain staging at the pedal's internal level, or the audio path's own level between
+the blocks).
+
 ## What is ported so far
 
 - **DST (done)** — the ten drives in `firmwares/gp5fx/dsp/drive.h`, one table entry per model (gain range,

@@ -9,7 +9,9 @@
  * chain uses a small part of that.
  */
 #include "util.h"
+#include "eq.h"
 #include "drive.h"
+#include "amp.h"
 
 #define SR            ((float)GP5_SAMPLE_RATE)
 #define AMP_CLIP      0.9999f                  /* the chain works in -1 .. 1 and clips at the end */
@@ -17,61 +19,6 @@
 #define SLEW_MS       8.0f                     /* settings glide over this long, so changes do not click */
 
 /* ------------------------------------------------------------------------------------ small helpers */
-
-typedef struct { float b0, b1, b2, a1, a2, z1, z2; } biquad;   /* transposed direct form II, a0 = 1 */
-
-static float bq(biquad *f, float x)
-{
-    float y = f->b0 * x + f->z1;
-    f->z1 = f->b1 * x - f->a1 * y + f->z2;
-    f->z2 = f->b2 * x - f->a2 * y;
-    return y;
-}
-
-/* per-sample glide towards a target (mixes, gains and the delay time) */
-static float slew(float now, float target, float step)
-{
-    if (now < target) return now + step < target ? now + step : target;
-    if (now > target) return now - step > target ? now - step : target;
-    return now;
-}
-
-/* RBJ cookbook shelves and peak, with the band gains in dB */
-static void eq_low_shelf(biquad *f, float db, float f0)
-{
-    float A = expf(db * 0.057564627f), sq = powf(A, 0.5f);
-    float w = 2.0f * GP5_PI * f0 / SR, c = cosf(w), alpha = sinf(w) * 0.70710678f;   /* slope S = 1 */
-    float a0 = (A + 1.0f) + (A - 1.0f) * c + 2.0f * sq * alpha;
-    f->b0 = A * ((A + 1.0f) - (A - 1.0f) * c + 2.0f * sq * alpha) / a0;
-    f->b1 = 2.0f * A * ((A - 1.0f) - (A + 1.0f) * c) / a0;
-    f->b2 = A * ((A + 1.0f) - (A - 1.0f) * c - 2.0f * sq * alpha) / a0;
-    f->a1 = -2.0f * ((A - 1.0f) + (A + 1.0f) * c) / a0;
-    f->a2 = ((A + 1.0f) + (A - 1.0f) * c - 2.0f * sq * alpha) / a0;
-}
-
-static void eq_high_shelf(biquad *f, float db, float f0)
-{
-    float A = expf(db * 0.057564627f), sq = powf(A, 0.5f);
-    float w = 2.0f * GP5_PI * f0 / SR, c = cosf(w), alpha = sinf(w) * 0.70710678f;
-    float a0 = (A + 1.0f) - (A - 1.0f) * c + 2.0f * sq * alpha;
-    f->b0 = A * ((A + 1.0f) + (A - 1.0f) * c + 2.0f * sq * alpha) / a0;
-    f->b1 = -2.0f * A * ((A - 1.0f) + (A + 1.0f) * c) / a0;
-    f->b2 = A * ((A + 1.0f) + (A - 1.0f) * c - 2.0f * sq * alpha) / a0;
-    f->a1 = 2.0f * ((A - 1.0f) - (A + 1.0f) * c) / a0;
-    f->a2 = ((A + 1.0f) - (A - 1.0f) * c - 2.0f * sq * alpha) / a0;
-}
-
-static void eq_peak(biquad *f, float db, float f0, float q)
-{
-    float A = expf(db * 0.057564627f);
-    float w = 2.0f * GP5_PI * f0 / SR, c = cosf(w), alpha = sinf(w) / (2.0f * q);
-    float a0 = 1.0f + alpha / A;
-    f->b0 = (1.0f + alpha * A) / a0;
-    f->b1 = -2.0f * c / a0;
-    f->b2 = (1.0f - alpha * A) / a0;
-    f->a1 = -2.0f * c / a0;
-    f->a2 = (1.0f - alpha / A) / a0;
-}
 
 /* ------------------------------------------------------------------------------------ DST: the drive slot */
 
@@ -91,7 +38,22 @@ static void drive_setup(void)
 
 /* ------------------------------------------------------------------------------------ amp and cabinet */
 
-static biquad eq_bass, eq_mid, eq_treble;
+static struct amp_state amp;
+static unsigned amp_on = 1;
+static int amp_model = 0;
+
+/* the amp's tone stack and gains are precomputed; call when the model or a knob changes */
+static void amp_setup(void)
+{
+    int m = (int)gp5_param(GP5_P_AMP_MODEL);
+    if (m < 0) m = 0;
+    if (m >= AMP_MODELS) m = AMP_MODELS - 1;
+    amp_model = m;
+    amp_configure(&amp, amp_model, (float)gp5_param(GP5_P_AMP_BASS), (float)gp5_param(GP5_P_AMP_MID),
+                  (float)gp5_param(GP5_P_AMP_TREBLE), (float)gp5_param(GP5_P_AMP_PRES),
+                  (float)gp5_param(GP5_P_AMP_BRIGHT));
+}
+
 static float cab_lp1, cab_lp2, cab_hp, cab_lp_k, cab_hp_k;
 
 static float cab_process(float x)
@@ -204,13 +166,6 @@ static float ch_mix_target, ch_mix_step, dl_mix_now, dl_mix_target, dl_mix_step;
 static float rv_mix_now, rv_mix_target, rv_mix_step;
 static float dl_len_step, dl_fb_step;
 
-static void set_eq(void)
-{
-    eq_low_shelf(&eq_bass, ((float)gp5_param(GP5_P_AMP_BASS) - 50.0f) * 0.24f, 120.0f);
-    eq_peak(&eq_mid, ((float)gp5_param(GP5_P_AMP_MID) - 50.0f) * 0.24f, 800.0f, 0.9f);
-    eq_high_shelf(&eq_treble, ((float)gp5_param(GP5_P_AMP_TREBLE) - 50.0f) * 0.24f, 3000.0f);
-}
-
 static void set_rates(void)
 {
     float sms = SLEW_MS * 0.001f * SR;                         /* samples in the glide */
@@ -257,7 +212,6 @@ static void chain_reset(void)                                   /* clear every f
     for (i = 0; i < RV_A1; i++) rv_a1[i] = 0;
     for (i = 0; i < RV_A2; i++) rv_a2[i] = 0;
     drive = (struct drive_state){ 0 };
-    eq_bass.z1 = eq_bass.z2 = eq_mid.z1 = eq_mid.z2 = eq_treble.z1 = eq_treble.z2 = 0.0f;
     cab_lp1 = cab_lp2 = cab_hp = 0.0f;
     rv_store1 = rv_store2 = rv_store3 = rv_store4 = 0.0f;
     ch_pos = dl_pos = rv_p1 = rv_p2 = rv_p3 = rv_p4 = rv_pa = rv_pb = 0;
@@ -269,7 +223,7 @@ static void fw_init(void)
     chain_reset();
     dst_on = (unsigned)gp5_param(GP5_P_DST_ON);
     drive_setup();
-    set_eq();
+    amp_setup();
     set_rates();
 
     dl_len_now = dl_len_target; dl_fb_now = dl_fb_target;
@@ -279,7 +233,9 @@ static void fw_init(void)
 static void fw_param(uint32_t id, int32_t value)
 {
     (void)value;
-    if (id == GP5_P_AMP_BASS || id == GP5_P_AMP_MID || id == GP5_P_AMP_TREBLE) set_eq();
+    if (id == GP5_P_AMP_ON) amp_on = (unsigned)gp5_param(GP5_P_AMP_ON);
+    else if (id == GP5_P_AMP_MODEL || id == GP5_P_AMP_BASS || id == GP5_P_AMP_MID ||
+             id == GP5_P_AMP_TREBLE || id == GP5_P_AMP_PRES || id == GP5_P_AMP_BRIGHT) amp_setup();
     else set_rates();
     if (id == GP5_P_DST_ON) dst_on = (unsigned)gp5_param(GP5_P_DST_ON);
     else if (id == GP5_P_DST_MODEL || id == GP5_P_DST_TONE) drive_setup();
@@ -296,9 +252,8 @@ static float chain_sample(float x)
                          (float)gp5_param(GP5_P_DST_VOL), (float)gp5_param(GP5_P_DST_BLEND),
                          (float)gp5_param(GP5_P_DST_BASS), (float)gp5_param(GP5_P_DST_TREBLE));
 
-    x = bq(&eq_bass, x);
-    x = bq(&eq_mid, x);
-    x = bq(&eq_treble, x);
+    if (amp_on)
+        x = amp_sample(&amp, amp_model, x, (float)gp5_param(GP5_P_AMP_GAIN), (float)gp5_param(GP5_P_AMP_VOL));
     if (gp5_param(GP5_P_CAB_ON)) x = cab_process(x);
 
     ch_mix_now = slew(ch_mix_now, ch_mix_target, ch_mix_step);

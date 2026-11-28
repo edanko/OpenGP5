@@ -14,9 +14,15 @@
     P(DST_BLEND,  "Blend",       "DST",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(DST_BASS,   "Drive Bass",  "DST",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(DST_TREBLE, "Drive Trbl",  "DST",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(AMP_MODEL,  "Amp Model",   "Amp",   0,   31,   0, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
+    C(AMP_ON,     "Amp",         "Amp",   2, "Off|On", 1,              GP5_P_DSP)                               \
+    P(AMP_GAIN,   "Amp Gain",    "Amp",   0,  100,  40, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(AMP_BASS,   "Bass",        "Amp",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(AMP_MID,    "Mid",         "Amp",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(AMP_TREBLE, "Treble",      "Amp",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(AMP_PRES,   "Presence",    "Amp",   0,  100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    C(AMP_BRIGHT, "Bright",      "Amp",   2, "Off|On", 0,              GP5_P_DSP | GP5_P_PRESET)                \
+    P(AMP_VOL,    "Amp VOL",     "Amp",   0,  100,  60, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     C(CAB_ON,     "Cabinet",     "Amp",   2, "Off|On", 1,              GP5_P_DSP)                               \
     P(CH_RATE,    "Rate",        "Chorus", 10, 800,  50, GP5_U_CUSTOM,  GP5_P_DSP | GP5_P_PRESET)               \
     P(CH_DEPTH,   "Depth",       "Chorus",  0, 100,  40, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)               \
