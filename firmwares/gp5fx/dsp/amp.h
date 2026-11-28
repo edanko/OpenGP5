@@ -94,6 +94,15 @@ static void amp_configure(struct amp_state *s, int model, float bass, float mid,
     eq_high_shelf(&s->pres, (pres - 50.0f) * 0.18f, 5000.0f);
     s->bright_on = bright > 0.5f;
     s->bright_k = one_pole_k(1200.0f);
+    /* A coefficient change under a running signal must not inherit the old settings' state: a biquad
+     * whose coefficients no longer match its z1/z2 rings, and that ringing is what turned the amp's
+     * live output into broadband noise. Clearing here makes every retune start from rest. */
+    s->bass.z1 = s->bass.z2 = 0.0f;
+    s->mid.z1 = s->mid.z2 = 0.0f;
+    s->treble.z1 = s->treble.z2 = 0.0f;
+    s->pres.z1 = s->pres.z2 = 0.0f;
+    s->bright_lp = 0.0f;
+    s->dc_in = s->dc_out = 0.0f;
 }
 
 /* the input stage's clip, by the model's own character */

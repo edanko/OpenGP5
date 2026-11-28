@@ -212,6 +212,7 @@ static void chain_reset(void)                                   /* clear every f
     for (i = 0; i < RV_A1; i++) rv_a1[i] = 0;
     for (i = 0; i < RV_A2; i++) rv_a2[i] = 0;
     drive = (struct drive_state){ 0 };
+    amp = (struct amp_state){ 0 };
     cab_lp1 = cab_lp2 = cab_hp = 0.0f;
     rv_store1 = rv_store2 = rv_store3 = rv_store4 = 0.0f;
     ch_pos = dl_pos = rv_p1 = rv_p2 = rv_p3 = rv_p4 = rv_pa = rv_pb = 0;
@@ -275,20 +276,31 @@ static float chain_sample(float x)
     return y;
 }
 
+/* what the live audio path actually sees, for the diagnostics below: a slow-decay peak of the block's
+ * input and of the chain's output, and how many blocks have run */
+static float live_in_pk, live_out_pk;
+static unsigned live_blocks;
+
 static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
 {
     unsigned i;
     for (i = 0; i < GP5_BLOCK; i++) {
-        int32_t y = (int32_t)(chain_sample((float)in[i] / GP5_FULL_SCALE) * AMP_SCALE);
-        out_left[i] = y;
-        out_right[i] = y;
+        float x = (float)in[i] / GP5_FULL_SCALE;
+        float y = chain_sample(x);
+        float a = fabsf(x);
+        live_in_pk = a > live_in_pk ? a : live_in_pk * 0.9995f;
+        a = fabsf(y);
+        live_out_pk = a > live_out_pk ? a : live_out_pk * 0.9995f;
+        out_left[i] = (int32_t)(y * AMP_SCALE);
+        out_right[i] = (int32_t)(y * AMP_SCALE);
     }
+    live_blocks++;
 }
 
 /* ---- self-test (link command 0x7F11): the DSP's own measurement of the chain, no audio hardware needed ----
- * A 1 ksample tone goes through chain_sample() with the current settings; the reply carries the input and
- * output levels and the fundamental and first two harmonics (all x 1e6), so "set DRIVE 100; raw 117f1100"
- * says what the pedal actually computes. */
+ * A 1 ksample tone goes through chain_sample() with the current settings; the reply carries input and output
+ * rms, the fundamental, and the live audio path's input and output peaks (all x 1e6): the last two are what
+ * tell the pedal's real audio apart from a synthetic tone when they disagree. */
 #define TEST_N 1024u
 static float test_buf[TEST_N];
 
@@ -319,8 +331,6 @@ static int self_test(void)
     const unsigned k0 = 5u;                                      /* 5 * 44100 / 1024 = 215.3 Hz */
     float in2 = 0.0f, out2 = 0.0f;
 
-    chain_reset();                                               /* no reverb tail or delay from the audio path */
-    drive_setup();                                               /* the reset clears the drive's coefficients too */
     /* run two windows' worth and measure the second: filters and the glides have settled by then */
     for (i = 0; i < 2u * TEST_N; i++) {
         float x = 0.25f * sinf(2.0f * GP5_PI * (float)k0 * (float)i / (float)TEST_N);
@@ -335,8 +345,8 @@ static int self_test(void)
     put32(reply + 4, (int32_t)(powf(in2 / (float)TEST_N, 0.5f) * 1000000.0f));
     put32(reply + 8, (int32_t)(powf(out2 / (float)TEST_N, 0.5f) * 1000000.0f));
     put32(reply + 12, (int32_t)(goertzel(k0) * 1000000.0f));
-    put32(reply + 16, (int32_t)(goertzel(2u * k0) * 1000000.0f));
-    put32(reply + 20, (int32_t)(goertzel(3u * k0) * 1000000.0f));
+    put32(reply + 16, (int32_t)(live_in_pk * 1000000.0f));      /* what the live audio path is carrying */
+    put32(reply + 20, (int32_t)(live_out_pk * 1000000.0f));
     gp5_reply(reply, sizeof reply);
     return 1;
 }

@@ -99,6 +99,9 @@ static void drive_configure(struct drive_state *s, int model, float tone)
     s->tone_k = one_pole_k(expf(logf(d->tone_lo_hz) + (logf(d->tone_hi_hz) - logf(d->tone_lo_hz)) * t));
     s->bass_k = one_pole_k(120.0f);
     s->treble_k = one_pole_k(3200.0f);
+    /* the same rule as the amp: new coefficients start from rest, never from the old tune's state */
+    s->in_lp = s->tone_lp = s->dc_in = s->dc_out = 0.0f;
+    s->bass_lp = s->treble_lp = 0.0f;
     (void)d;
 }
 

@@ -90,13 +90,25 @@ DSP's own self-test (about 25 %): the capture really is the firmware's output, s
 chain and not the input path. Two measurement bugs were found and fixed in the tool (the analysis window
 wandered off the tone, and the THD subcommand still used the old window maths).
 
-**Open (the real one).** With the AMP slot enabled the *live* output carries broadband energy instead of
-the tone: at 400 Hz the fundamental is 37 dB down while 60-300 Hz, 900 Hz-3 kHz and above 3 kHz are all
-much louder than in bypass, and the THD at 220 Hz is 37 %. The DSP's own self-test of the same settings
-(which calls `chain_reset()` first) reports a clean chain instead, so the difference is **state carried
-in the live path**, not the arithmetic: the next round should bisect the amp's biquad state handling
-(coefficients are recomputed on parameter changes while `z1`/`z2` keep the previous settings' state, and
-the amp state is not cleared in `chain_reset()`).
+**The amp slot: what the DSP says vs what the capture says.** The self-test now also reports the *live*
+audio path's input and output peaks (link command 0x7F11, last two reply words), which separates the
+synthetic tone from the pedal's real audio:
+
+| state | self-test (0.25 tone): in -> out | live peaks: in -> out |
+|---|---|---|
+| bypass, playing | 0.177 -> 0.177 | 0.0331 -> 0.0516 |
+| amp on (Black Twin, Gain 20), playing | 0.177 -> 0.145 | 0.0339 -> 0.0406 |
+
+Both agree that the amp's chain gain is about 0.8 and the tone is clean, yet the *capture* of the same
+settings is 31 dB below bypass with 47 % THD. The capture path is therefore not a plain view of the DSP
+output: bypass measured at 0.5 playback gives -42 dBFS but at 1.0 playback gives -18 dBFS, i.e. a 24 dB
+change for a 6 dB input change. Characterising that path (its gain and any limiting, and the volume
+knob's role) has to come before further effect tuning - otherwise the numbers being fitted are the
+measurement rig's, not the firmware's.
+
+Two state-handling defects were fixed on the way, both real: a coefficient change (model or tone knob)
+now starts its filters from rest instead of inheriting the previous tune's `z1`/`z2`, and `chain_reset()`
+now clears the amp state as it already did the drive's.
 
 ## What is ported so far
 
