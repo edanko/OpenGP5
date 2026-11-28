@@ -90,4 +90,11 @@
     P(PRE_DET,    "Detune",      "Input",   0,  50,  25, GP5_U_NONE,    GP5_P_DSP | GP5_P_PRESET)                \
     P(PRE_HVOL,   "High VOL",    "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
     P(PRE_LVOL,   "Low VOL",     "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
-    P(PRE_DRY,    "Pitch Dry",   "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)
+    P(PRE_DRY,    "Pitch Dry",   "Input",   0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                \
+    P(NS_MODEL,   "Tone Catch",  "N->S",    0,  79,   0, GP5_U_CUSTOM,  GP5_P_DSP | GP5_P_PRESET)                 \
+    P(NS_ON,      "Tone On",     "N->S",    0,   1,   0, GP5_U_NONE,    GP5_P_DSP)                               \
+    P(NS_GAIN,    "TC Gain",     "N->S",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                 \
+    P(NS_VOL,     "TC VOL",      "N->S",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                 \
+    P(NS_BASS,    "TC Bass",     "N->S",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                 \
+    P(NS_MID,     "TC Mid",      "N->S",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)                 \
+    P(NS_TREBLE,  "TC Treble",   "N->S",    0, 100,  50, GP5_U_PERCENT, GP5_P_DSP | GP5_P_PRESET)

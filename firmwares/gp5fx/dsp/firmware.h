@@ -16,6 +16,7 @@
 #include "mod.h"
 #include "dly.h"
 #include "rev.h"
+#include "ns.h"
 #include "pre.h"
 
 #define SR            ((float)GP5_SAMPLE_RATE)
@@ -200,6 +201,15 @@ static struct rev_lines rv_lines = {
 };
 
 static struct rev_state rv;
+static struct ns_state ns;
+static unsigned ns_on, ns_retune;
+
+static void ns_setup(void)
+{
+    ns_configure(&ns, (float)gp5_param(GP5_P_NS_GAIN), (float)gp5_param(GP5_P_NS_VOL),
+                 (float)gp5_param(GP5_P_NS_BASS), (float)gp5_param(GP5_P_NS_MID),
+                 (float)gp5_param(GP5_P_NS_TREBLE));
+}
 static unsigned rvb_on = 1;
 static int rvb_model = 0;
 static unsigned rvb_retune;
@@ -230,6 +240,7 @@ static void chain_reset(void)                                   /* clear every f
     unsigned i;
     mod = (struct mod_state){ 0 };
     eq = (struct eq_state){ 0 };
+    ns = (struct ns_state){ 0 };
     gate = (struct gate_state){ 0 };
     pre = (struct pre_state){ 0 };
     for (i = 0; i < PITCH_WIN * 2u; i++) pitch_line[i] = 0.0f;
@@ -261,7 +272,7 @@ static void fw_init(void)
     eq_setup();
     set_rates();
     dst_retune = amp_retune = cab_retune = mod_retune = dly_retune = rvb_retune = 0;
-    nr_retune = pre_retune = eq_retune = 0;
+    nr_retune = pre_retune = eq_retune = ns_retune = 0;
 
 }
 
@@ -284,6 +295,8 @@ static void fw_param(uint32_t id, int32_t value)
     else if (id == GP5_P_RVB_MODEL || id == GP5_P_RVB_MIX || id == GP5_P_RVB_DECAY ||
              id == GP5_P_RVB_DAMP || id == GP5_P_RVB_PREDLY || id == GP5_P_RVB_MOD ||
              id == GP5_P_RVB_TRAIL) rvb_retune = 1;
+    if (id == GP5_P_NS_ON) ns_on = (unsigned)gp5_param(GP5_P_NS_ON);
+    else if (id >= GP5_P_NS_MODEL && id <= GP5_P_NS_TREBLE) ns_retune = 1;
     if (id == GP5_P_EQ_ON) eq_on = (unsigned)gp5_param(GP5_P_EQ_ON);
     else if (id >= GP5_P_EQ_MODEL && id <= GP5_P_EQ_VOL) eq_retune = 1;
     if (id == GP5_P_DLY_ON) dly_on = (unsigned)gp5_param(GP5_P_DLY_ON);
@@ -327,6 +340,7 @@ static float chain_sample(float x)
     if (dly_on) x = dly_sample(&dly, dly_model, x, dl_buf, &dl_pos);
 
     if (rvb_on) x = rev_sample(&rv, rvb_model, x, &rv_lines);
+    if (ns_on) x = ns_sample(&ns, x);
 
     y = clampi(x, -AMP_CLIP, AMP_CLIP);
     return y;
@@ -346,6 +360,7 @@ static void fw_process(const int32_t *in, int32_t *out_left, int32_t *out_right)
     if (cab_retune) { cab_setup(); cab_retune = 0; }
     if (mod_retune) { mod_setup(); mod_retune = 0; }
     if (eq_retune) { eq_setup(); eq_retune = 0; }
+    if (ns_retune) { ns_setup(); ns_retune = 0; }
     if (dly_retune) { dly_setup(); dly_retune = 0; }
     if (rvb_retune) { rev_setup(); rvb_retune = 0; }
     if (nr_retune) { nr_setup(); nr_retune = 0; }

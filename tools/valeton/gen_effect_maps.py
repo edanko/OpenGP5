@@ -58,6 +58,11 @@ PRE_MAP = {
     "h-vol": "GP5_P_PRE_HVOL", "l-vol": "GP5_P_PRE_LVOL", "wet": "GP5_P_PRE_HVOL",
 }
 NR_MAP = { "thre": "GP5_P_NR_THRE" }
+# the slot's own name is not a C identifier ('N->S' with an arrow), so tables are named by hand
+SLOT_ID = { "N→S": "ns" }
+
+NS_MAP = { "gain": "GP5_P_NS_GAIN", "vol": "GP5_P_NS_VOL", "bass": "GP5_P_NS_BASS",
+           "middle": "GP5_P_NS_MID", "mid": "GP5_P_NS_MID", "treble": "GP5_P_NS_TREBLE" }
 # the harmoniser models reuse the catalogue's names with different meanings: Clean Octa's High/Low are
 # levels, Harmony's are semitones, Detune's Wet drives both voices and its Dry is the dry level.
 PITCH_OVERRIDES = {
@@ -71,7 +76,8 @@ PITCH_OVERRIDES = {
 # catalogue lists the bands in ascending order, then VOL where the model has one.
 EQ_BANDS = ["GP5_P_EQ_B1", "GP5_P_EQ_B2", "GP5_P_EQ_B3", "GP5_P_EQ_B4", "GP5_P_EQ_B5"]
 SLOTS = {"NR": (0, 1, NR_MAP), "PRE": (1, 8, PRE_MAP), "DST": (2, 6, NAME_MAP), "AMP": (3, 8, AMP_MAP),
-         "EQ": (5, 8, {}), "MOD": (6, 8, MOD_MAP), "DLY": (7, 8, DLY_MAP), "RVB": (8, 8, RVB_MAP)}
+         "EQ": (5, 8, {}), "MOD": (6, 8, MOD_MAP), "DLY": (7, 8, DLY_MAP), "RVB": (8, 8, RVB_MAP),
+         "N→S": (9, 8, NS_MAP)}
 
 
 def slot_effects(cat, slot):
@@ -117,7 +123,7 @@ def main():
             rows.append((e["title"], ids))
         counts[slot] = len(rows)
         out.append(f"/* block {block}: {slot}, {len(rows)} models */")
-        out.append(emit_table(f"{slot.lower()}_app_map", rows, width))
+        out.append(emit_table(f"{SLOT_ID.get(slot, slot.lower())}_app_map", rows, width))
         out.append("")
     out.append(f"#define DST_MODELS {counts['DST']}")
     out.append(f"#define AMP_MODELS {counts['AMP']}")
@@ -129,7 +135,7 @@ def main():
                                ("CAB", "cab_names", "cab"), ("MOD", "mod_names", None),
                                ("DLY", "dly_names", None), ("RVB", "rvb_names", None),
                                ("PRE", "pre_names", None), ("NR", "nr_names", None),
-                               ("EQ", "eq_names", None)):
+                               ("EQ", "eq_names", None), ("N→S", "ns_names", None)):
         titles = [e["title"] for e in slot_effects(cat, slot)]
         if limit == "cab":
             titles = titles[:20]                       # the catalogue's 20 modelled cabinets
@@ -138,10 +144,11 @@ def main():
         out.append("};")
     out.append(f"#define PRE_MODELS {counts['PRE']}")
     out.append(f"#define EQ_MODELS {counts['EQ']}")
+    out.append(f"#define NS_MODELS {counts['N→S']}")
     out.append(f"#define NR_MODELS {counts['NR']}")
     out.append("")
     # the effect ids the app sends with "change effect in block" (0x47), one per model in the same order
-    for slot, ident in (("DST", "dst_fxid"), ("AMP", "amp_fxid"), ("CAB", "cab_fxid"), ("MOD", "mod_fxid"), ("DLY", "dly_fxid"), ("RVB", "rvb_fxid"), ("PRE", "pre_fxid"), ("NR", "nr_fxid"), ("EQ", "eq_fxid")):
+    for slot, ident in (("DST", "dst_fxid"), ("AMP", "amp_fxid"), ("CAB", "cab_fxid"), ("MOD", "mod_fxid"), ("DLY", "dly_fxid"), ("RVB", "rvb_fxid"), ("PRE", "pre_fxid"), ("NR", "nr_fxid"), ("EQ", "eq_fxid"), ("N→S", "ns_fxid")):
         ids = [e["fxid"] for e in slot_effects(cat, slot)]
         out.append(f"static const uint32_t {ident}[{len(ids)}] = {{")
         out.append("    " + ", ".join(f"0x{i:08X}u" for i in ids))

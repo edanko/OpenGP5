@@ -29,6 +29,7 @@ static const uint8_t rows[] = {
     GP5_P_MOD_MODEL, GP5_P_MOD_ON, GP5_P_MOD_DEPTH, GP5_P_MOD_RATE,
     GP5_P_DLY_MODEL, GP5_P_DLY_ON, GP5_P_DLY_TIME, GP5_P_DLY_FB, GP5_P_DLY_MIX,
     GP5_P_RVB_MODEL, GP5_P_RVB_ON, GP5_P_RVB_MIX, GP5_P_RVB_DECAY,
+    GP5_P_NS_MODEL, GP5_P_NS_ON, GP5_P_NS_GAIN, GP5_P_NS_VOL, GP5_P_NS_BASS, GP5_P_NS_MID, GP5_P_NS_TREBLE,
 };
 static const int16_t steps[] = {
     5,
@@ -40,6 +41,7 @@ static const int16_t steps[] = {
     0, 0, 5, 10,
     0, 0, 25, 5, 5,
     0, 0, 5, 5,
+    0, 0, 5, 5, 5, 5, 5,
 };
 static gp5_ui_page_t page = { .rows = rows, .n = (unsigned)(sizeof rows / sizeof rows[0]), .steps = steps,
                               .font = &gp5_font_sans_12, .row_h = 13, .upper = 1 };
@@ -93,6 +95,7 @@ static const char *const *model_names(unsigned id, int *count)
     case GP5_P_RVB_MODEL: *count = RVB_MODELS; return rvb_names;
     case GP5_P_PRE_MODEL: *count = PRE_MODELS; return pre_names;
     case GP5_P_EQ_MODEL: *count = EQ_MODELS; return eq_names;
+    case GP5_P_NS_MODEL: *count = NS_MODELS; return ns_names;
     default: *count = 0; return 0;
     }
 }
@@ -194,6 +197,12 @@ int fw_app_effect(unsigned block, uint32_t effect_id)
         gp5_param_set(GP5_P_DLY_MODEL, m);
         gp5_app_patch_effect(5u, effect_id);
         return 1;
+    case 9:
+        m = model_of(ns_fxid, NS_MODELS, effect_id);
+        if (m < 0) return 0;
+        gp5_param_set(GP5_P_NS_MODEL, m);
+        gp5_app_patch_effect(7u, effect_id);
+        return 1;
     case 8:
         m = model_of(rvb_fxid, RVB_MODELS, effect_id);
         if (m < 0) return 0;
@@ -252,6 +261,7 @@ int fw_app_block_on(unsigned block, unsigned on)
     case 2: gp5_param_set(GP5_P_DST_ON, on ? 1 : 0); return 1;
     case 3: gp5_param_set(GP5_P_AMP_ON, on ? 1 : 0); return 1;
     case 4: gp5_param_set(GP5_P_CAB_ON, on ? 1 : 0); return 1;
+    case 9: gp5_param_set(GP5_P_NS_ON, on ? 1 : 0); return 1;
     case 5: gp5_param_set(GP5_P_EQ_ON, on ? 1 : 0); return 1;
     case 6: gp5_param_set(GP5_P_MOD_ON, on ? 1 : 0); return 1;
     case 7: gp5_param_set(GP5_P_DLY_ON, on ? 1 : 0); return 1;
@@ -355,6 +365,14 @@ static int apply_app_param(unsigned block, unsigned param, float value)
         if (id < 0) return 0;
         if (id == GP5_P_RVB_TRAIL) gp5_param_set((unsigned)id, scaled(value, 0, 1));
         else gp5_param_set((unsigned)id, scaled(value, 0, 100));
+        return 1;
+    }
+    case 9: {                                                 /* N->S: the Tone Catch shaper */
+        int id;
+        if (param >= 8u) return 0;
+        id = ns_app_map[0][param];
+        if (id < 0) return 0;
+        gp5_param_set((unsigned)id, scaled(value, 0, 100));
         return 1;
     }
     default:
