@@ -244,6 +244,22 @@ measures. From that state: base 5k; gate 4k, input 39k, drive 9k, amp 23k, cabin
 reverb 28k, tone catch 3k; **whole chain 217k, 78 % of the budget, no over-budget block in 1381**. A
 preset with every slot on and the heaviest model in each measured 206k (74 %).
 
+**Every slot swept (round 48).** `tools/valeton/model_sweep.py` over all ten slots on the pedal, after the
+performance work and the amp-table fix:
+
+| slot | result |
+|---|---|
+| DST | all ten models distinct and sounding |
+| AMP | every model distinct at the tested points; no duplicate rows in the table |
+| CAB | all twenty built-in cabinets distinct |
+| EQ | all five models distinct |
+| MOD | every model distinct (the two flangers differ in delay range, which a spectrum at one setting cannot see) |
+| DLY | all ten distinct |
+| RVB | all ten distinct |
+| PRE | all ten distinct |
+| N->S | one tone shaper, as designed |
+| NR | one gate, as designed |
+
 **A regression sweep found rows that were literally the same model.** Re-running the model sweep over every slot
 after the performance work, three amp rows turned out to be identical in every field that reaches the DSP:
 Baseman Norm and Baseman Bright, Soloist 100 Lead and Boger XT Red V, and the two Acoustic Preamps. Two models
